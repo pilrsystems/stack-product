@@ -40,8 +40,10 @@
 
   // Shopify's own local price for a product (what its checkout charges). Falls back to the rates table.
   // keys: 'pill-pod' 'hybrid-pod' 'powder-pod' 'classic-stack' 'scooper' 'lid'
-  var USD_BASE = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32, 'classic-stack': 68, scooper: 11, lid: 9 }
+  var USD_BASE = global.PilrPricing.USD
   function price(key) {
+    // The Full Stack is one of each pod at the 3-pod tier.
+    if (key === 'classic-stack') return global.PilrPricing.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 }, { 'pill-pod': price('pill-pod'), 'hybrid-pod': price('hybrid-pod'), 'powder-pod': price('powder-pod') }, state.currency).total
     if (state.currency === 'USD') return USD_BASE[key]
     var p = state.prices[state.country]
     if (p && p[key] != null) return p[key]

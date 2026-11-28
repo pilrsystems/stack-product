@@ -81,23 +81,19 @@ const LID_GLB = './models/Configurations/Multi-Pod%20Lid%20New.glb'
 // Pod" widget on the single-pod product pages (small-pill-pod.html etc.) —
 // kept in sync manually since there's no shared pricing config in the
 // codebase yet; see small-pill-pod.html for the source of truth.
-const POD_BASE_PRICE  = { 'Small Pill Pod': 24, 'Large Pill Pod': 28, 'Powder Pod': 32 }
+const PRICING         = window.PilrPricing   // prices, tiers and rounding: public/pilr-pricing.js
 const POD_CART_ID     = { 'Small Pill Pod': 'pill-pod', 'Large Pill Pod': 'hybrid-pod', 'Powder Pod': 'powder-pod' }
-const DISCOUNT_BY_QTY = [0, 0, 0.10, 0.15, 0.20, 0.25, 0.28] // index = total pods, 6+ capped at index 6
-function discountForQty(qty) { return DISCOUNT_BY_QTY[Math.min(qty, 6)] }
-function formatPrice(n) { return '$' + (Number.isInteger(n) ? n : n.toFixed(2)) }
+const POD_BASE_PRICE  = Object.fromEntries(Object.entries(POD_CART_ID).map(([name, id]) => [name, PRICING.USD[id]]))
+function formatPrice(n) { n = Math.round(n * 100) / 100; return '$' + (Number.isInteger(n) ? n : n.toFixed(2)) }
 
-// Exactly one Small Pill + one Large Pill + one Powder Pod is its own bundle (the
-// same product full-stack.html sells), priced below the generic
-// tiered discount — not derived from DISCOUNT_BY_QTY. The instant the
-// selection becomes anything else (a 4th pod, a duplicate, one type
-// missing), this stops applying and the normal per-pod pricing takes
-// over again.
+// Exactly one of each pod is shown as the Full Stack (the same thing full-stack.html sells). Its price is the
+// 3-pod tier; in the cart it is the three pods.
+const ONE_OF_EACH = PRICING.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 })
 const CLASSIC_STACK = {
-  id: 'classic-stack', title: 'Full Stack', price: 68,
+  id: 'classic-stack', title: 'Full Stack', price: ONE_OF_EACH.total,
   image: 'images/lifestyle_section/Hand Render.webp',
 }
-const CLASSIC_STACK_LIST_PRICE = POD_BASE_PRICE['Small Pill Pod'] + POD_BASE_PRICE['Large Pill Pod'] + POD_BASE_PRICE['Powder Pod']
+const CLASSIC_STACK_LIST_PRICE = ONE_OF_EACH.list
 
 const POD_INFO = {
   'Small Pill Pod': {
@@ -1556,11 +1552,13 @@ function fitTableLines() {
 window.addEventListener('resize', () => { fitSupplementLines(); fitTableLines() })
 
 function makeLidRow(chevron) {
+  const { pillPods, hybridPods, powderPods } = currentPodCounts
+  const lids = PRICING.gifts({ 'pill-pod': pillPods, 'hybrid-pod': hybridPods, 'powder-pod': powderPods }).lid
   return `<div class="sys-acc-row">
     <button class="sys-acc-header">
       <span class="sys-acc-dot"></span>
-      <span class="sys-acc-name"><strong class="sys-acc-title">${FREE_LID.title}</strong><span class="sys-acc-supp"><em>Included with your pods</em></span></span>
-      <span class="sys-acc-price"><span class="sys-acc-price-strike">${formatPrice(FREE_LID.listPrice)}</span>Free</span>
+      <span class="sys-acc-name"><strong class="sys-acc-title">Free ${FREE_LID.title}${lids > 1 ? ` ×${lids}` : ''}</strong><span class="sys-acc-supp"><em>Included with your pods</em></span></span>
+      <span class="sys-acc-price"><span class="sys-acc-price-strike">${formatPrice(FREE_LID.listPrice * lids)}</span>Free</span>
       ${chevron}
     </button>
     <div class="sys-acc-body">
@@ -1718,7 +1716,8 @@ function updateSummary(pillPods, hybridPods, powderPods) {
 
   // Same tiered quantity discount as the product pages' "Add a Pod"
   // widget — driven by the TOTAL pod count across all three types.
-  const discount = discountForQty(total)
+  const priced = PRICING.pods({ 'pill-pod': pillPods, 'hybrid-pod': hybridPods, 'powder-pod': powderPods })
+  const discount = priced.percent / 100
 
   let cartTotal = 0
   let listTotal = 0
@@ -1732,7 +1731,7 @@ function updateSummary(pillPods, hybridPods, powderPods) {
       return `<div class="sys-acc-table-row"><span>${TABLE_NAMES[(ids || [])[i]] || name}</span><span>${n ? n + ' servings' : '—'}</span></div>`
     }).join('')
     const listPrice = POD_BASE_PRICE[podName]
-    const salePrice = listPrice * (1 - discount)
+    const salePrice = priced.lines[POD_CART_ID[podName]].unit
     cartTotal += salePrice
     listTotal += listPrice
     const priceHtml = discount > 0
@@ -1825,7 +1824,7 @@ function updateOfferLine(totalQty) {
   const ship = intl ? 0 : Number(wrap.dataset.piShip) || 0
   const scooper = gift && !gift.hidden ? Number(wrap.dataset.piScooper) || 0 : 0
   const pct = Number(wrap.dataset.piPercent) || 0
-  const withCode = currentCartTotal * (1 - pct / 100)
+  const withCode = currentCartTotal - PRICING.codeDiscount(currentCartTotal, pct)
   const value = currentCartListTotal + scooper + ship
   const save = Math.max(0, value - withCode)
   pricesEl.querySelector('b').textContent = formatPrice(Math.round(withCode * 100) / 100)
@@ -1872,12 +1871,12 @@ function systemSelection() {
     if (isClassicStackCart) {
       list.push({ product: CLASSIC_STACK, quantity: 1 })
     } else {
-      const discount = discountForQty(total)
+      const priced = PRICING.pods({ 'pill-pod': pillPods, 'hybrid-pod': hybridPods, 'powder-pod': powderPods })
       const counts = { 'Small Pill Pod': pillPods, 'Large Pill Pod': hybridPods, 'Powder Pod': powderPods }
       Object.keys(counts).forEach(podName => {
         const qty = counts[podName]
         if (qty === 0) return
-        const salePrice = POD_BASE_PRICE[podName] * (1 - discount)
+        const salePrice = priced.lines[POD_CART_ID[podName]].unit
         list.push({ product: {
           id:    POD_CART_ID[podName],
           title: podName,

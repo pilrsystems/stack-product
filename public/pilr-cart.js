@@ -6,142 +6,94 @@
 ;(function(global) {
   const STORAGE_KEY = 'pilr_cart'
 
-  // Full Stack always comes with a free travel scooper. Kept as its own
-  // id (not 'travel-scooper') so it never merges with a scooper someone
-  // bought on its own at full price — the cart would have no way to tell
-  // a free unit and a paid one apart once merged into a single line's
-  // shared price/quantity. listPrice is display-only (see getItemDisplay
-  // below); the real `price` is 0, so totals already count it as free with
-  // no special casing needed there.
-  const FREE_SCOOPER_PRODUCT = {
-    id: 'travel-scooper-free',
-    title: 'Travel Scooper',
-    price: 0,
-    listPrice: 11,
-    image: 'images/lifestyle_section/Scooper.png',
+  // Prices, tiers, free gifts and rounding all come from pilr-pricing.js.
+  // The cart stores only things the shopper buys. The free lid and scooper are worked out from the pods and only
+  // displayed (they are not Shopify products); checkout receives them as a note on the pod lines.
+  // The Full Stack is not a cart item: adding it adds one of each pod, which the 3-pod tier prices at $68.
+  const P_ = global.PilrPricing
+  const POD_PRODUCT = {
+    'pill-pod':   { title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero.png' },
+    'hybrid-pod': { title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.png' },
+    'powder-pod': { title: 'Powder Pod', image: 'images/lifestyle_section/Powder Pod Render.png' },
   }
-
-  // Every order comes with one lid free, whichever pod(s) it's for — unlike
-  // the scooper above (Full Stack only), this triggers off any pod
-  // product being in the cart at all. Kept as its own id (not 'single-lid')
-  // for the same reason as the scooper: so it never merges with lids bought
-  // on their own at full price (someone wanting a spare), which still use
-  // the paid 'single-lid' id and stay unaffected by any of this.
-  const FREE_LID_PRODUCT = {
-    id: 'single-lid-free',
-    title: 'Single Lid',
-    price: 0,
-    listPrice: 9,
-    image: 'images/lifestyle_section/Single Lid Card.webp',
+  const GIFT_PRODUCT = {
+    lid:     { id: 'single-lid-free', title: 'Free Single Lid', image: 'images/lifestyle_section/Single Lid Card.webp' },
+    scooper: { id: 'travel-scooper-free', title: 'Free Travel Scooper', image: 'images/lifestyle_section/Scooper.png' },
   }
-  // One free Travel Scooper per cart, earned by a Powder Pod or a Full Stack (which contains one).
-  const PODS_THAT_INCLUDE_A_FREE_SCOOPER = ['powder-pod', 'classic-stack']
-  const PODS_THAT_INCLUDE_A_FREE_LID = ['pill-pod', 'hybrid-pod', 'powder-pod', 'classic-stack']
-
-  // Both free perks can be bumped up from their own cart row — the first
-  // unit of each stays free, any beyond that are charged at the normal
-  // per-unit price. This is a running TOTAL for the whole line (not a flat
-  // per-unit price times quantity), since "first one free" isn't
-  // expressible as a single per-unit number: qty 1 → $0, qty 2 → one base
-  // price, qty 3 → two base prices, etc. getCartTotal and getItemDisplay
-  // both call this so every price shown anywhere always agrees.
   const FREE_SHIPPING_THRESHOLD = 75
 
-  const FIRST_UNIT_FREE_BASE_PRICE = { 'travel-scooper-free': 11, 'single-lid-free': 9 }
-  // How many units of a free-perk line are free. Scooper: always 1 per cart.
-  // Lid: one per Full Stack, plus one for every 3 single pods (1-3 singles = 1 lid,
-  // 4-6 singles = 2 lids, ...). Examples: Full Stack = 1; 1, 2 or 3 singles = 1;
-  // Full Stack + 1 single = 2; Full Stack + 4 singles = 3.
-  function freeUnitsFor(id, items) {
-    if (id === 'single-lid-free') {
-      const list = items || getCart().items
-      const stacks = list.filter(i => i.id === 'classic-stack').reduce((sum, i) => sum + i.quantity, 0)
-      const singles = list.filter(i => STACKING_POD_BASE_PRICE[i.id] != null).reduce((sum, i) => sum + i.quantity, 0)
-      return Math.max(1, stacks + Math.ceil(singles / 3))
+  // [{ product, quantity }] with every Full Stack written out as its three pods, one entry per id.
+  function expandList(list) {
+    const out = []
+    const push = (product, quantity) => {
+      const found = out.find(w => w.product.id === product.id)
+      if (found) found.quantity += quantity
+      else out.push({ product, quantity })
     }
-    return 1
-  }
-  function freePerkLineTotal(id, quantity) {
-    const basePrice = FIRST_UNIT_FREE_BASE_PRICE[id]
-    if (basePrice == null) return null
-    return Math.max(0, quantity - freeUnitsFor(id)) * basePrice
-  }
-  // Keeps the free lid line at least as big as its free allowance, and moves it
-  // down with the Full Stack count when Full Stacks are removed.
-  function syncFreeLids(cart, oldFree) {
-    let lid = cart.items.find(i => i.id === FREE_LID_PRODUCT.id)
-    if (!lid) {
-      // The lid line was removed by hand: bring it back whenever a pod that earns one is added or bumped up.
-      if (oldFree == null || !cart.items.some(i => PODS_THAT_INCLUDE_A_FREE_LID.includes(i.id))) return
-      if (freeUnitsFor(FREE_LID_PRODUCT.id, cart.items) <= oldFree) return
-      lid = { ...FREE_LID_PRODUCT, quantity: 0 }
-      cart.items.push(lid)
-    }
-    const newFree = freeUnitsFor(lid.id, cart.items)
-    if (oldFree != null && newFree < oldFree) lid.quantity = Math.max(newFree, lid.quantity - (oldFree - newFree))
-    if (lid.quantity < newFree) lid.quantity = newFree
-  }
-
-  // Same bundle-discount curve as each pod product page's own "Add a Pod"
-  // widget (pill/hybrid/powder-pod.html each keep a local copy of this for
-  // their own live preview before anything's in the cart). Mirrored here so
-  // the cart itself is the authority on what a pod actually costs once it's
-  // really in there — see repriceStackingPods below.
-  const STACKING_POD_BASE_PRICE = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32 }
-  const STACKING_POD_DISCOUNT_BY_QTY = [0, 0, 0.10, 0.15, 0.20, 0.25, 0.28]
-  function stackingPodDiscountForQty(qty) {
-    return STACKING_POD_DISCOUNT_BY_QTY[Math.min(qty, STACKING_POD_DISCOUNT_BY_QTY.length - 1)]
-  }
-
-  // Recomputes price/listPrice for every pill-pod/hybrid-pod/powder-pod line
-  // based on their COMBINED quantity across the whole cart, then re-saves.
-  // Called after every add/quantity change so the discount keeps stacking
-  // correctly no matter where a pod's count last changed — a product page's
-  // Add a Pod panel, the full cart page's qty stepper, or the drawer's own
-  // qty stepper — rather than only ever reflecting whatever was true the
-  // moment a line was first added.
-  // ── Local currency ──────────────────────────────────────────────────────────
-  // The cart does all its maths in whatever currency the shopper chose: the base prices below are swapped for
-  // Shopify's own local prices (what checkout charges), so tiers, free gifts and totals all stay exact.
-  const FLAT_PRICE_KEY = { 'classic-stack': 'classic-stack', 'travel-scooper': 'scooper', 'single-lid': 'lid' }
-  const POD_KEY = { 'pill-pod': 'pill-pod', 'hybrid-pod': 'hybrid-pod', 'powder-pod': 'powder-pod' }
-  const flatPrice = {}   // id -> current price of the flat-priced products
-  function applyCurrency() {
-    const pc = global.PilrCurrency
-    const P = k => (pc ? pc.price(k) : ({ 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32, 'classic-stack': 68, scooper: 11, lid: 9 })[k])
-    for (const id in POD_KEY) STACKING_POD_BASE_PRICE[id] = P(POD_KEY[id])
-    for (const id in FLAT_PRICE_KEY) flatPrice[id] = P(FLAT_PRICE_KEY[id])
-    STATIC_LIST_PRICE_BY_ID['classic-stack'] = P('pill-pod') + P('hybrid-pod') + P('powder-pod')
-    FIRST_UNIT_FREE_BASE_PRICE['travel-scooper-free'] = P('scooper')
-    FIRST_UNIT_FREE_BASE_PRICE['single-lid-free'] = P('lid')
-    FREE_SCOOPER_PRODUCT.listPrice = P('scooper')
-    FREE_LID_PRODUCT.listPrice = P('lid')
-    OFFER_FLAT_PRICE['travel-scooper'] = P('scooper')
-    OFFER_FLAT_PRICE['single-lid'] = P('lid')
-  }
-  function repriceStackingPods(cart) {
-    // Flat-priced lines (Full Stack, scooper, lid) and the free gifts' struck-through price follow the chosen currency too.
-    cart.items.forEach(i => {
-      if (flatPrice[i.id] != null) i.price = flatPrice[i.id]
-      if (i.id === FREE_SCOOPER_PRODUCT.id) i.listPrice = FREE_SCOOPER_PRODUCT.listPrice
-      if (i.id === FREE_LID_PRODUCT.id) i.listPrice = FREE_LID_PRODUCT.listPrice
-      if (i.id === 'classic-stack') i.listPrice = STATIC_LIST_PRICE_BY_ID['classic-stack']
+    list.forEach(w => {
+      if (w.product.id === 'classic-stack') P_.POD_IDS.forEach(id => push({ id, ...POD_PRODUCT[id], price: P_.USD[id] }, w.quantity))
+      else push(w.product, w.quantity)
     })
-    // A Full Stack in the cart counts as three pods toward the tier, so a single pod
-    // added next to one is the 4th pod (the 4-pod discount). The Full Stack itself
-    // stays at its own $68 price; only the loose pod lines are discounted.
-    const totalQty = cart.items
-      .filter(i => STACKING_POD_BASE_PRICE[i.id] != null)
-      .reduce((sum, i) => sum + i.quantity, 0) +
-      3 * cart.items.filter(i => i.id === 'classic-stack').reduce((sum, i) => sum + i.quantity, 0)
-    const discount = stackingPodDiscountForQty(totalQty)
+    return out
+  }
+
+  // A cart saved by the earlier version: Full Stacks become pods, free-gift lines go away, and any units
+  // bought beyond the free allowance stay as paid scoopers / lids.
+  function migrateCart() {
+    const cart = getCart()
+    if (!cart.items.some(i => /^(classic-stack|travel-scooper-free|single-lid-free)$/.test(i.id))) return
+    const count = id => cart.items.filter(i => i.id === id).reduce((n, i) => n + i.quantity, 0)
+    const stacks = count('classic-stack')
+    const singles = P_.POD_IDS.reduce((n, id) => n + count(id), 0)
+    const paid = {
+      'travel-scooper': Math.max(0, count('travel-scooper-free') - 1),
+      'single-lid': Math.max(0, count('single-lid-free') - Math.max(1, stacks + Math.ceil(singles / 3))),
+    }
+    const items = []
+    const push = item => {
+      const found = items.find(i => i.id === item.id)
+      if (found) found.quantity += item.quantity
+      else items.push({ ...item })
+    }
     cart.items.forEach(i => {
-      const basePrice = STACKING_POD_BASE_PRICE[i.id]
-      if (basePrice == null) return
-      i.price = Math.round(basePrice * (1 - discount) * 100) / 100
-      i.listPrice = basePrice
+      if (i.id === 'classic-stack') expandList([{ product: i, quantity: i.quantity }]).forEach(w => push({ ...w.product, quantity: w.quantity }))
+      else if (!/-free$/.test(i.id)) push(i)
+    })
+    if (paid['travel-scooper']) push({ id: 'travel-scooper', title: 'Travel Scooper', price: P_.USD.scooper, image: GIFT_PRODUCT.scooper.image, quantity: paid['travel-scooper'] })
+    if (paid['single-lid']) push({ id: 'single-lid', title: 'Single Lid', price: P_.USD.lid, image: GIFT_PRODUCT.lid.image, quantity: paid['single-lid'] })
+    const next = repriceStackingPods({ items })
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  }
+
+  // ── Local currency ──────────────────────────────────────────────────────────
+  // The cart does all its maths in whatever currency the shopper chose, from Shopify's own local prices.
+  const FLAT_PRICE_KEY = { 'travel-scooper': 'scooper', 'single-lid': 'lid' }
+  const currencyCode = () => (global.PilrCurrency ? global.PilrCurrency.get() : 'USD')
+  const priceOf = key => (global.PilrCurrency ? global.PilrCurrency.price(key) : P_.USD[key])
+  const money2 = n => Math.round(n * 100) / 100
+  function podQty(items) {
+    const qty = {}
+    items.forEach(i => { if (P_.POD_IDS.includes(i.id)) qty[i.id] = (qty[i.id] || 0) + i.quantity })
+    return qty
+  }
+  function podPricing(qty) {
+    const prices = {}
+    P_.POD_IDS.forEach(id => { prices[id] = priceOf(id) })
+    return P_.pods(qty, prices, currencyCode())
+  }
+  // Sets price/listPrice on every line from the cart as a whole (the tier depends on the combined pod count).
+  function repriceStackingPods(cart) {
+    const priced = podPricing(podQty(cart.items))
+    cart.items.forEach(i => {
+      if (FLAT_PRICE_KEY[i.id]) { i.price = priceOf(FLAT_PRICE_KEY[i.id]); delete i.listPrice }
+      else if (priced.lines[i.id]) { i.price = priced.lines[i.id].unit; i.listPrice = priced.lines[i.id].list }
     })
     return cart
+  }
+  // The free lines to show: [{ id, title, image, quantity, listTotal }]
+  function getGifts(items) {
+    const earned = P_.gifts(podQty(items || getCart().items))
+    return ['lid', 'scooper'].filter(k => earned[k] > 0).map(k => ({ ...GIFT_PRODUCT[k], quantity: earned[k], listTotal: money2(priceOf(k) * earned[k]) }))
   }
 
   function getCart() {
@@ -193,11 +145,44 @@
     } catch (_) {}
   }
 
+  async function getCheckoutConfig() {
+    try {
+      const res = await fetch('/api/checkout-config', { cache: 'no-store' })
+      const data = res.ok ? await res.json() : null
+      if (data && (data.mode === 'storefront' || data.mode === 'draft')) return data
+    } catch (_) {}
+    return { mode: 'draft', attributes: [] }
+  }
+
+  // Shopify's own cart and checkout. Returns true when it has handled the click. Anything wrong (Shopify down, a
+  // tier discount not active, a line missing) returns false, and the draft-order checkout takes over at the same prices.
+  async function nativeCheckout(config, reset) {
+    try {
+      const S = global.PilrStorefront
+      const variants = S.variantsFor(global.location.hostname)
+      const promo = getPromo()
+      const country = global.PilrCurrency ? global.PilrCurrency.country() : ''
+      const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: config.attributes, country: /^[A-Z]{2}$/.test(country) ? country : '' })
+      const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
+      if (refused) { reset(); setPromo(null); alert('That promo code can no longer be used. It has been removed from your cart.'); return true }
+      const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
+      if (!check.complete || check.shopify > check.expected + 0.001) { console.warn('native checkout skipped', check); return false }
+      trackClarityCheckout()
+      global.location.href = made.cart.checkoutUrl
+      return true
+    } catch (err) {
+      console.warn('native checkout failed', err && err.message)
+      return false
+    }
+  }
+
   async function startCheckout(btn) {
     track('begin_checkout', { currency: global.PilrCurrency ? global.PilrCurrency.get() : 'USD', value: getCartTotal(), items: getCart().items.map(i => gaItem(i)) })
     const label = btn ? (btn.dataset.checkoutLabel || btn.textContent) : ''
     if (btn) { btn.dataset.checkoutLabel = label; btn.disabled = true; btn.textContent = 'One moment…' }
     const reset = () => { if (btn) { btn.disabled = false; btn.textContent = label } }
+    const config = await getCheckoutConfig()
+    if (config.mode === 'storefront' && await nativeCheckout(config, reset)) return
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
@@ -228,22 +213,11 @@
   function addToCart(product, quantity) {
     quantity = quantity || 1
     const cart = getCart()
-    const oldLidFree = freeUnitsFor(FREE_LID_PRODUCT.id, cart.items)
-    const existing = cart.items.find(i => i.id === product.id)
-    if (existing) {
-      existing.quantity += quantity
-    } else {
-      cart.items.push({ ...product, quantity })
-    }
-    // A gift the customer removed stays removed (cart.declinedGifts) until no pod that earns it is left in the cart.
-    const declined = cart.declinedGifts || []
-    if (PODS_THAT_INCLUDE_A_FREE_SCOOPER.includes(product.id) && !declined.includes(FREE_SCOOPER_PRODUCT.id) && !cart.items.some(i => i.id === FREE_SCOOPER_PRODUCT.id)) {
-      cart.items.push({ ...FREE_SCOOPER_PRODUCT, quantity: 1 })
-    }
-    if (PODS_THAT_INCLUDE_A_FREE_LID.includes(product.id) && !declined.includes(FREE_LID_PRODUCT.id) && !cart.items.some(i => i.id === FREE_LID_PRODUCT.id)) {
-      cart.items.push({ ...FREE_LID_PRODUCT, quantity: 1 })
-    }
-    syncFreeLids(cart, oldLidFree)
+    expandList([{ product, quantity }]).forEach(w => {
+      const existing = cart.items.find(i => i.id === w.product.id)
+      if (existing) existing.quantity += w.quantity
+      else cart.items.push({ ...w.product, quantity: w.quantity })
+    })
     repriceStackingPods(cart)
     saveCart(cart)
     track('add_to_cart', { currency: 'USD', value: (product.price || 0) * quantity, items: [gaItem(product, quantity)] })
@@ -253,65 +227,29 @@
   }
 
   function updateQuantity(id, quantity) {
-    if (quantity <= 0 && (id === FREE_SCOOPER_PRODUCT.id || id === FREE_LID_PRODUCT.id)) return removeFromCart(id)
     const cart = getCart()
-    const oldLidFree = freeUnitsFor(FREE_LID_PRODUCT.id, cart.items)
     if (quantity <= 0) {
       cart.items = cart.items.filter(i => i.id !== id)
-      // The free scooper goes away once neither a Powder Pod nor a Full Stack is left in the cart.
-      if (PODS_THAT_INCLUDE_A_FREE_SCOOPER.includes(id) && !cart.items.some(i => PODS_THAT_INCLUDE_A_FREE_SCOOPER.includes(i.id))) {
-        cart.items = cart.items.filter(i => i.id !== FREE_SCOOPER_PRODUCT.id)
-        cart.declinedGifts = (cart.declinedGifts || []).filter(g => g !== FREE_SCOOPER_PRODUCT.id)
-      }
-      // The free lid goes away once no pod that earns one is left in the cart.
-      if (PODS_THAT_INCLUDE_A_FREE_LID.includes(id) && !cart.items.some(i => PODS_THAT_INCLUDE_A_FREE_LID.includes(i.id))) {
-        cart.items = cart.items.filter(i => i.id !== FREE_LID_PRODUCT.id)
-        cart.declinedGifts = (cart.declinedGifts || []).filter(g => g !== FREE_LID_PRODUCT.id)
-      }
     } else {
       const item = cart.items.find(i => i.id === id)
       if (item) item.quantity = quantity
     }
-    syncFreeLids(cart, oldLidFree)
     repriceStackingPods(cart)
     saveCart(cart)
     return cart
   }
 
   function removeFromCart(id) {
-    // Removing a free gift takes the whole gift line out and remembers the choice,
-    // so adding another pod doesn't put it straight back.
-    if (id === FREE_SCOOPER_PRODUCT.id || id === FREE_LID_PRODUCT.id) {
-      const cart = getCart()
-      const oldLidFree = freeUnitsFor(FREE_LID_PRODUCT.id, cart.items)
-      cart.items = cart.items.filter(i => i.id !== id)
-      cart.declinedGifts = Array.from(new Set([...(cart.declinedGifts || []), id]))
-      syncFreeLids(cart, oldLidFree)
-      repriceStackingPods(cart)
-      saveCart(cart)
-      return cart
-    }
     return updateQuantity(id, 0)
   }
 
-  // The number on the cart icon (and in the drawer title) counts only what the
-  // customer chose to add. The free gifts (the free lid, the free scooper) don't
-  // count; only units beyond a gift's free allowance do, because those are bought.
+  // The number on the cart icon (and in the drawer title) counts what the customer chose to add, not the free gifts.
   function getCartCount() {
-    const cart = getCart()
-    return cart.items.reduce((sum, i) => {
-      if (FIRST_UNIT_FREE_BASE_PRICE[i.id] != null) {
-        return sum + Math.max(0, i.quantity - freeUnitsFor(i.id, cart.items))
-      }
-      return sum + i.quantity
-    }, 0)
+    return getCart().items.reduce((sum, i) => sum + i.quantity, 0)
   }
 
   function getCartTotal() {
-    return getCart().items.reduce((sum, i) => {
-      const freeTotal = freePerkLineTotal(i.id, i.quantity)
-      return sum + (freeTotal != null ? freeTotal : i.price * i.quantity)
-    }, 0)
+    return money2(getCart().items.reduce((sum, i) => sum + i.price * i.quantity, 0))
   }
 
   // Promo code applied in the cart (checked by /api/promo, applied again by /api/checkout). Kept in the
@@ -327,7 +265,7 @@
   // Dollar amount the promo takes off the whole order (0 when no code is applied).
   function getPromoDiscount() {
     const p = getPromo()
-    return p ? Math.round(getCartTotal() * p.percent) / 100 : 0
+    return p ? P_.codeDiscount(getCartTotal(), p.percent, currencyCode()) : 0
   }
   let promoMessage = ''
   function dropPromo() {
@@ -404,37 +342,17 @@
     'single-lid-free': 'Caps your stack. Compatible with all three pods.',
   }
 
-  // Fixed (not quantity-discount-dependent) list prices, keyed by id, for
-  // backfilling cart items that were added to localStorage before a given
-  // product started carrying its own listPrice field - so an older cart
-  // line still shows the correct struck-through price instead of needing
-  // the shopper to remove and re-add it. Pod lines bought at a bundle
-  // discount tier aren't backfillable this way since their list price
-  // depends on what else was in the cart at add-time, not just the id.
-  const STATIC_LIST_PRICE_BY_ID = {
-    'classic-stack': 84,
-  }
-
   // Single source of truth for how a cart line's price should be shown,
   // used by both cart.html's full-page list and the nav cart drawer so the
   // two views can never drift from each other.
   function getItemDisplay(item) {
-    const freeTotal = freePerkLineTotal(item.id, item.quantity)
-    const listPrice = item.listPrice ?? STATIC_LIST_PRICE_BY_ID[item.id] ?? null
-    const lineTotal = freeTotal != null ? freeTotal : item.price * item.quantity
-    const lineListTotal = listPrice != null ? listPrice * item.quantity : null
-    // Still at just the one free unit — the UI shows "FREE" outright. Once
-    // bumped past that it behaves like any other discounted line: struck-
-    // through full price next to what's actually charged.
-    const isFree = freeTotal === 0
-    const hasDiscount = !isFree && lineListTotal != null && lineListTotal > lineTotal
+    const lineTotal = money2(item.price * item.quantity)
+    const lineListTotal = item.listPrice != null ? money2(item.listPrice * item.quantity) : null
     return {
       href: PRODUCT_PAGE_BY_ID[item.id] || null,
       lineTotal,
       lineListTotal,
-      isFree,
-      hasDiscount,
-      isPerk: freeTotal != null,
+      hasDiscount: lineListTotal != null && lineListTotal > lineTotal,
     }
   }
 
@@ -494,39 +412,23 @@
 
     // Delegated so newly-rendered rows (every renderDrawer() call replaces
     // the body's innerHTML) stay wired without re-attaching listeners.
-    // Removal is qty -> 0 via the "-" button (updateQuantity already strips
-    // the line, and any free perk it was carrying, at zero) — no separate
-    // Remove control any more.
-    // Reads the real cart quantity by id rather than the row's own displayed
-    // number — a free-perk line split across two rows (see
-    // perkDrawerRowsHtml) shows the PAID portion's count on its own row,
-    // not the item's true total, so parsing that span would under-count.
-    // data-floor lets the paid-portion row's "-" stop at 1 real unit
-    // (dropping back to "just the free one") instead of the normal 0.
+    // Removal is qty -> 0 via the "-" button.
     drawer.querySelector('#cart-drawer-body').addEventListener('click', e => {
       const qtyBtn = e.target.closest('.cart-drawer-qty-btn')
       const offerAddBtn = e.target.closest('.cart-drawer-offer-add')
       const offerArrow = e.target.closest('.cart-drawer-offers-arrow')
-      if (qtyBtn && qtyBtn.dataset.action === 'remove-gift') {
-        removeFromCart(qtyBtn.dataset.key)
-        renderDrawer()
-      } else if (qtyBtn) {
+      if (qtyBtn) {
         const key = qtyBtn.dataset.key
-        const floor = parseInt(qtyBtn.dataset.floor || '0', 10)
         const current = getCart().items.find(i => i.id === key)
         const qty = current ? current.quantity : 0
-        const next = qtyBtn.dataset.action === 'increase' ? qty + 1 : Math.max(floor, qty - 1)
-        updateQuantity(key, next)
+        updateQuantity(key, qtyBtn.dataset.action === 'increase' ? qty + 1 : Math.max(0, qty - 1))
         renderDrawer()
       } else if (offerAddBtn) {
         const id = offerAddBtn.dataset.offerId
         const offer = OFFER_PRODUCTS.find(p => p.id === id)
         if (offer) {
-          // Base price only — repriceStackingPods (called inside addToCart)
-          // immediately recomputes it against the cart's new combined pod
-          // count, same as every other way a pod gets added.
-          const basePrice = STACKING_POD_BASE_PRICE[id] ?? offerFlatPrice(id)
-          addToCart({ id: offer.id, title: offer.title, price: basePrice, image: offer.image }, 1)
+          // List price only — addToCart reprices it against the cart's new combined pod count.
+          addToCart({ id: offer.id, title: offer.title, price: priceOf(FLAT_PRICE_KEY[id] || id), image: offer.image }, 1)
           renderDrawer()
         }
       } else if (offerArrow) {
@@ -665,50 +567,28 @@
     )
   }
 
-  // floor caps how far "-" can take the item's REAL quantity (see the
-  // click handler above) — 0 (default) removes the line entirely, 1 is
-  // used by the paid half of a split perk row so it can't remove the
-  // always-present free unit underneath it.
-  function qtyCtrlHtml(key, qty, floor) {
-    const floorAttr = floor ? ' data-floor="' + floor + '"' : ''
+  function qtyCtrlHtml(key, qty) {
     return (
       '<div class="cart-drawer-qty-ctrl">' +
-        '<button type="button" class="cart-drawer-qty-btn" data-action="decrease" data-key="' + key + '"' + floorAttr + '>-</button>' +
+        '<button type="button" class="cart-drawer-qty-btn" data-action="decrease" data-key="' + key + '">-</button>' +
         '<span class="cart-drawer-qty-val">' + qty + '</span>' +
         '<button type="button" class="cart-drawer-qty-btn" data-action="increase" data-key="' + key + '">+</button>' +
       '</div>'
     )
   }
 
-  // No "-" at all — used for a free-perk line still at just its one free
-  // unit, so there's no way to remove the gift itself, only grow it (which
-  // splits off a paid row with its own normal steppers, see
-  // perkDrawerRowsHtml).
-  function qtyCtrlAddOnlyHtml(key, qty) {
-    return (
-      '<div class="cart-drawer-qty-ctrl">' +
-        '<button type="button" class="cart-drawer-qty-btn" data-action="remove-gift" data-key="' + key + '" aria-label="Remove free gift">-</button>' +
-        '<span class="cart-drawer-qty-val">' + qty + '</span>' +
-        '<button type="button" class="cart-drawer-qty-btn" data-action="increase" data-key="' + key + '">+</button>' +
-      '</div>'
-    )
-  }
-
-  // Free-gift price line: "$0" followed by the real price struck through. The
-  // "included with pre-order" wording lives in the Free Gifts section heading.
+  // Free-gift price line, "$9 → $0": the real price struck through, then $0.
   function freeGiftPriceHtml(listTotal) {
-    return '<span class="cart-gift-price">' + formatMoney(0) +
-      (listTotal != null ? '<span class="cart-gift-price-strike">' + formatMoney(listTotal) + '</span>' : '') +
-      '</span>'
+    return '<span class="cart-gift-price">' +
+      (listTotal != null ? '<span class="cart-gift-price-strike">' + formatMoney(listTotal) + '</span> &rarr; ' : '') +
+      formatMoney(0) + '</span>'
   }
 
   function drawerItemRowHtml(item) {
     const d = getItemDisplay(item)
-    const priceInner = d.isFree
-      ? freeGiftPriceHtml(d.lineListTotal)
-      : d.hasDiscount
-        ? formatMoney(d.lineTotal) + '<span class="cart-item-price-strike">' + formatMoney(d.lineListTotal) + '</span>'
-        : formatMoney(d.lineTotal)
+    const priceInner = d.hasDiscount
+      ? formatMoney(d.lineTotal) + '<span class="cart-item-price-strike">' + formatMoney(d.lineListTotal) + '</span>'
+      : formatMoney(d.lineTotal)
     return drawerRowHtml({
       key: item.id,
       title: item.title,
@@ -720,45 +600,17 @@
     })
   }
 
-  // A free-perk line (travel-scooper-free / single-lid-free) splits into
-  // two rows the moment its real quantity goes above 1: the free unit
-  // stays pinned at "1" in Free Gifts (no steppers of its own once split —
-  // the paid row below handles further +/-), and everything past that
-  // shows up as its own full-price row in Your Items, same id/title/image
-  // so both halves still move together as one line underneath.
-  function perkDrawerRowsHtml(item) {
-    const basePrice = FIRST_UNIT_FREE_BASE_PRICE[item.id]
-    const freeUnits = freeUnitsFor(item.id)
-    const paidQty = item.quantity - freeUnits
-    const split = paidQty > 0
-    const href = PRODUCT_PAGE_BY_ID[item.id] || null
-    const desc = CATALOG_BLURB_BY_ID[item.id] || PRODUCT_BLURB_BY_ID[item.id]
-
-    const freeHtml = drawerRowHtml({
-      key: item.id,
-      title: item.title,
-      image: item.image,
-      href: href,
-      priceInner: freeGiftPriceHtml(basePrice * freeUnits),
-      desc: desc,
-      qtyHtml: split
-        ? '<div class="cart-drawer-qty-ctrl cart-drawer-qty-ctrl--static"><span class="cart-drawer-qty-val">' + freeUnits + '</span></div>'
-        : qtyCtrlAddOnlyHtml(item.id, freeUnits),
+  // A free line: display only, so it has a quantity and no buttons.
+  function drawerGiftRowHtml(gift) {
+    return drawerRowHtml({
+      key: gift.id,
+      title: gift.title,
+      image: gift.image,
+      href: PRODUCT_PAGE_BY_ID[gift.id] || null,
+      priceInner: freeGiftPriceHtml(gift.listTotal),
+      desc: CATALOG_BLURB_BY_ID[gift.id] || PRODUCT_BLURB_BY_ID[gift.id],
+      qtyHtml: '<div class="cart-drawer-qty-ctrl cart-drawer-qty-ctrl--static"><span class="cart-drawer-qty-val">' + gift.quantity + '</span></div>',
     })
-
-    const paidHtml = split
-      ? drawerRowHtml({
-          key: item.id,
-          title: item.title,
-          image: item.image,
-          href: href,
-          priceInner: formatMoney(basePrice * paidQty),
-          desc: desc,
-          qtyHtml: qtyCtrlHtml(item.id, paidQty, freeUnits),
-        })
-      : ''
-
-    return { freeHtml: freeHtml, paidHtml: paidHtml }
   }
 
   // ── "Exclusive offers" upsell carousel ───────────────────────────────────
@@ -773,29 +625,19 @@
     { id: 'travel-scooper', title: 'Travel Scooper',  image: 'images/lifestyle_section/Scooper.png' },
     { id: 'single-lid',     title: 'Single Lid',      image: 'images/lifestyle_section/Single Lid Card.webp' },
   ]
-  const OFFER_FLAT_PRICE = { 'travel-scooper': 11, 'single-lid': 9 }
-  function offerFlatPrice(id) { return OFFER_FLAT_PRICE[id] ?? 0 }
-
-  // A single pod's offer price is what adding ONE MORE would actually cost
-  // right now — i.e. the same "Add a Pod" bundle-discount curve every pod
-  // page and the cart itself already use, evaluated one unit past the
-  // cart's current combined pod count (not the count including this one,
-  // since it isn't in the cart yet).
+  // A single pod's offer price is what adding ONE MORE would actually cost right now.
   function offerPrice(id) {
-    const basePrice = STACKING_POD_BASE_PRICE[id]
-    if (basePrice == null) return offerFlatPrice(id)
-    const currentQty = getCart().items
-      .filter(i => STACKING_POD_BASE_PRICE[i.id] != null)
-      .reduce((sum, i) => sum + i.quantity, 0)
-    const discount = stackingPodDiscountForQty(currentQty + 1)
-    return Math.round(basePrice * (1 - discount) * 100) / 100
+    if (FLAT_PRICE_KEY[id]) return priceOf(FLAT_PRICE_KEY[id])
+    const qty = podQty(getCart().items)
+    qty[id] = (qty[id] || 0) + 1
+    return podPricing(qty).lines[id].unit
   }
 
   // The offer price, with the full price struck through next to it when a
   // bundle discount applies (i.e. the cart already has pods in it).
   function offerPriceHtml(id) {
     const price = offerPrice(id)
-    const base = STACKING_POD_BASE_PRICE[id]
+    const base = FLAT_PRICE_KEY[id] ? null : priceOf(id)
     if (base != null && price < base) {
       return formatMoney(price) + '<span class="cart-item-price-strike">' + formatMoney(base) + '</span>'
     }
@@ -885,19 +727,8 @@
 
     if (shipping) shipping.innerHTML = shippingBarHtml()
 
-    const mainItems = cart.items.filter(i => !FIRST_UNIT_FREE_BASE_PRICE[i.id])
-    const perkItems = cart.items.filter(i => FIRST_UNIT_FREE_BASE_PRICE[i.id])
-
-    // Perk items split: the free half always goes to Free Gifts below, but
-    // any paid half (quantity bumped past 1) reads as a normal purchase and
-    // belongs in Your Items alongside everything else.
-    let yourItemsHtml = mainItems.map(drawerItemRowHtml).join('')
-    let freeGiftsHtml = ''
-    perkItems.forEach(item => {
-      const rows = perkDrawerRowsHtml(item)
-      freeGiftsHtml += rows.freeHtml
-      yourItemsHtml += rows.paidHtml
-    })
+    const yourItemsHtml = cart.items.map(drawerItemRowHtml).join('')
+    const freeGiftsHtml = getGifts(cart.items).map(drawerGiftRowHtml).join('')
 
     let html = ''
     if (yourItemsHtml) {
@@ -982,7 +813,8 @@
     freeGiftPriceHtml: freeGiftPriceHtml,
     total: getCartTotal,
     clear: clearCart,
-    freePerkLineTotal,
+    gifts: getGifts,
+    expand: expandList,
     startCheckout,
     formatMoney,
     getItemDisplay,
@@ -996,17 +828,16 @@
 
   // Currency changed (or Shopify's prices arrived): reprice the saved cart in the new currency and redraw.
   function onCurrencyChanged() {
-    applyCurrency()
     const cart = getCart()
     if (cart.items.length) { repriceStackingPods(cart); saveCart(cart) }
     else global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: cart }))
   }
   global.addEventListener('pilr:currency-changed', onCurrencyChanged)
   global.addEventListener('pilr:currency-ready', onCurrencyChanged)
-  applyCurrency()
+  migrateCart()
   // A code left over from an earlier visit does not stay on an empty cart.
   if (!getCart().items.length && getPromo()) setPromo(null)
 })(window)
 
 // Currency picker + country detection (own file so the rates/picker can change without touching the cart).
-;(function () { var s = document.createElement('script'); s.src = '/pilr-currency.js?v=20261127b'; document.head.appendChild(s) })()
+;(function () { var s = document.createElement('script'); s.src = '/pilr-currency.js?v=20261128a'; document.head.appendChild(s) })()

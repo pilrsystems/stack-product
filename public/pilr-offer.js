@@ -26,7 +26,7 @@
     // The part of `list` the cart does not hold yet, so nothing is ever doubled.
     function missing(list) {
       var items = PilrCart.get().items
-      return list.map(function (w) {
+      return PilrCart.expand(list).map(function (w) {
         var have = items.reduce(function (n, i) { return n + (i.id === w.product.id ? i.quantity : 0) }, 0)
         return { product: w.product, quantity: Math.max(0, w.quantity - have) }
       }).filter(function (w) { return w.quantity > 0 })
@@ -71,7 +71,7 @@
       t.el.classList.toggle('bf-price-replaced', on)
       priceBox.hidden = !on
       if (!on) { priceBox.textContent = ''; return }
-      var now = cents(t.now * (1 - PilrCart.getPromo().percent / 100))
+      var now = cents(t.now - PilrPricing.codeDiscount(t.now, PilrCart.getPromo().percent))
       var list = cents(Math.max(t.list, t.now))
       priceBox.innerHTML = '<span class="bf-price-line"><b>' + money(now) + '</b><s>' + money(list) + '</s></span>' +
         '<span class="bf-price-save">You saved ' + money(cents(list - now)) + '</span>'

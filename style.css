@@ -7952,7 +7952,7 @@ body .sys-panel-body .preorder-perks { margin: 26px 0 36px; }
 
 /* Free gifts in the cart: "$0  $11 (struck)  [Free gift included with pre-order]" on one line, wrapping the pill under the price when narrow */
 .cart-drawer-item-price:has(.cart-gift-price) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.cart-gift-price-strike { font-weight: 400; color: #9aa7ae; text-decoration: line-through; margin-left: 0.4em; }
+.cart-gift-price-strike { font-weight: 400; color: #9aa7ae; text-decoration: line-through; margin-right: 0.3em; }
 .cart-drawer-free-badge.cart-gift-badge { white-space: nowrap; }
 
 /* Promo code: applied chip, discount line, and error message in the cart drawer */

@@ -119,7 +119,7 @@
     .cart-item-price-free {
       color: #5e6e7a;
     }
-    .cart-gift-price-strike { font-weight: 400; color: #9aa7ae; text-decoration: line-through; margin-left: 0.4em; }
+    .cart-gift-price-strike { font-weight: 400; color: #9aa7ae; text-decoration: line-through; margin-right: 0.3em; }
     .cart-gift-badge {
       display: inline-block; margin-left: 0.6em; background: rgba(129, 142, 153, 0.15); color: #46545e;
       font-size: 0.72rem; font-weight: 600; padding: 0.3rem 0.7rem; border-radius: 8px;
@@ -460,7 +460,9 @@
   <!-- FOOTER TOP -->
   <!--@include partials/footer.html-->
 
-  <script src="./pilr-cart.js?v=20261127b"></script>
+  <script src="./pilr-pricing.js?v=20261128a"></script>
+  <script src="./pilr-storefront.js?v=20261128a"></script>
+  <script src="./pilr-cart.js?v=20261128a"></script>
   <script>
     // ── Nav dropdown ──────────────────────────────────────────────────
     const shopAllLi    = document.querySelector('.nav-has-dropdown')
@@ -530,9 +532,7 @@
     // views can never drift from each other.
     function renderItem(item) {
       const d = PilrCart.getItemDisplay(item)
-      const priceHtml = d.isFree
-        ? PilrCart.freeGiftPriceHtml(d.lineListTotal)
-        : d.hasDiscount
+      const priceHtml = d.hasDiscount
           ? `${PilrCart.formatMoney(d.lineTotal)} <span class="cart-item-price-strike">${PilrCart.formatMoney(d.lineListTotal)}</span>`
           : PilrCart.formatMoney(d.lineTotal)
       const href = d.href
@@ -559,6 +559,22 @@
       document.getElementById('cart-items').appendChild(el)
     }
 
+    // A free line: display only (no quantity buttons, no remove).
+    function renderGift(gift) {
+      const el = document.createElement('div')
+      el.className = 'cart-item cart-item--gift'
+      el.dataset.key = gift.id
+      el.innerHTML = `
+        <div class="cart-item-img"><img src="${gift.image}" alt="${gift.title}" /></div>
+        <div class="cart-item-details">
+          <p class="cart-item-name">${gift.title}</p>
+          <p class="cart-item-price">${PilrCart.freeGiftPriceHtml(gift.listTotal)}</p>
+        </div>
+        <div class="cart-item-actions"><span class="cart-qty-val">${gift.quantity}</span></div>
+      `
+      document.getElementById('cart-items').appendChild(el)
+    }
+
     function updateSummary(total) {
       const formatted = PilrCart.formatMoney(total)
       document.getElementById('cart-subtotal').textContent = formatted
@@ -577,6 +593,7 @@
       document.getElementById('cart-items').innerHTML = ''
       if (cart.items.length === 0) { showEmpty(); return }
       cart.items.forEach(item => renderItem(item))
+      PilrCart.gifts().forEach(renderGift)
       updateSummary(PilrCart.total())
       showCart()
     }

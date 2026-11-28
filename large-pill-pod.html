@@ -608,15 +608,15 @@
       nextBtn.addEventListener('click', function () { renderSlide((current + 1) % thumbs.length); });
     })();
   </script>
-  <script src="./pilr-cart.js?v=20261127b"></script>
-  <script src="./pilr-offer.js?v=20261126l"></script>
+  <script src="./pilr-pricing.js?v=20261128a"></script>
+  <script src="./pilr-storefront.js?v=20261128a"></script>
+  <script src="./pilr-cart.js?v=20261128a"></script>
+  <script src="./pilr-offer.js?v=20261128a"></script>
   <script>
     ;(function(){
-      var POD_BASE_PRICE = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32 };
-      var FULL_STACK_PRICE = 68;   // one Small Pill Pod + one Large Pill Pod + one Powder Pod
-      var DISCOUNT_BY_QTY = [0, 0, 0.10, 0.15, 0.20, 0.25, 0.28];
-      function discountForQty(qty) { return DISCOUNT_BY_QTY[Math.min(qty, 6)]; }
-      function formatPrice(n) { return '$' + (Number.isInteger(n) ? n : n.toFixed(2)); }
+      var POD_BASE_PRICE = PilrPricing.USD;   // prices and tiers: public/pilr-pricing.js
+      var FULL_STACK_PRICE = PilrPricing.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 }).total;   // one Small Pill Pod + one Large Pill Pod + one Powder Pod
+      function formatPrice(n) { n = Math.round(n * 100) / 100; return '$' + (Number.isInteger(n) ? n : n.toFixed(2)); }
 
       var PRODUCT={id:'hybrid-pod',title:'Large Pill Pod',price:POD_BASE_PRICE['hybrid-pod'],image:'images/lifestyle_section/Hybrid Pod.png'};
       document.querySelector('.product-sticky-cta').addEventListener('click',function(){offer.preorder([{product:PRODUCT,quantity:1}]);});
@@ -647,23 +647,19 @@
       function updateWidget() {
         var totalQty = 0;
         podAddRows.forEach(function(row) { totalQty += rowQty(row); });
-        var discount = discountForQty(totalQty);
-        var addOnTotal = 0;
-        var listTotal = 0;
+        var quantities = {};
+        podAddRows.forEach(function(row) { quantities[row.dataset.podId] = rowQty(row); });
+        var priced = PilrPricing.pods(quantities);
+        var discount = priced.percent / 100;
+        var addOnTotal = priced.total;
+        var listTotal = priced.list;
 
         podAddRows.forEach(function(row) {
-          var listPrice = POD_BASE_PRICE[row.dataset.podId];
-          var salePrice = listPrice * (1 - discount);
-          addOnTotal += rowQty(row) * salePrice;
-          listTotal += rowQty(row) * listPrice;
+          var salePrice = priced.lines[row.dataset.podId].unit;
 
           row.querySelector('.pod-add-row-sale').textContent = formatPrice(salePrice);
           row.querySelector('.pod-add-row-strike').classList.toggle('is-hidden', discount === 0);
         });
-
-        // Exactly one of each pod is the Full Stack: the price snaps to its $68 (the best deal) instead of the tiered 15% off
-        var isFullStack = totalQty === 3 && podAddRows.length >= 3 && Array.prototype.every.call(podAddRows, function(row) { return rowQty(row) === 1; });
-        if (isFullStack) { addOnTotal = FULL_STACK_PRICE; discount = 1 - FULL_STACK_PRICE / listTotal; }
 
         if (totalQty > 1) {
           var pct = Math.round(discount * 100);
@@ -703,7 +699,9 @@
       function selection() {
         var totalQty = 0;
         podAddRows.forEach(function(row) { totalQty += rowQty(row); });
-        var discount = discountForQty(totalQty);
+        var quantities = {};
+        podAddRows.forEach(function(row) { quantities[row.dataset.podId] = rowQty(row); });
+        var priced = PilrPricing.pods(quantities);
         // Exactly one of each pod goes in the cart as the Full Stack ($68), matching the price on the button.
         var oneOfEach = totalQty === 3 && podAddRows.length >= 3 && Array.prototype.every.call(podAddRows, function(row) { return rowQty(row) === 1; });
         if (oneOfEach) return [{ product: { id: 'classic-stack', title: 'Full Stack', price: FULL_STACK_PRICE, listPrice: 84, image: 'images/lifestyle_section/Hand Render.webp' }, quantity: 1 }];
@@ -711,7 +709,7 @@
         podAddRows.forEach(function(row) {
           var qty = rowQty(row);
           if (qty > 0) {
-            var salePrice = POD_BASE_PRICE[row.dataset.podId] * (1 - discount);
+            var salePrice = priced.lines[row.dataset.podId].unit;
             list.push({ product: { id: row.dataset.podId, title: row.dataset.podTitle, price: salePrice, listPrice: POD_BASE_PRICE[row.dataset.podId], image: row.dataset.podImage }, quantity: qty });
           }
         });
