@@ -11,20 +11,20 @@ const env = { SHOPIFY_WEBHOOK_SECRET: 's' }
 const PREVIEW = 'https://x.stack-product-dpu.pages.dev', LIVE = 'https://pilrsystems.com'
 function shop(variants, extra = {}) {
   const line = (id, pod, n) => ({ id, quantity: n, variant: { id: 'gid://shopify/ProductVariant/' + variants[pod] } })
-  const state = { stock: { lid: 100, scooper: 100 }, log: [], keys: new Set(), digest: 0, failAfterAdjust: false,
-    order: { id: 'gid://shopify/Order/5', name: '#1070', cancelledAt: null, sourceName: 'web', customAttributes: [{ key: 'preorder', value: 'yes' }], ledger: null,
+  const state = { stock: { lid: 100, scooper: 100 }, log: [], keys: new Set(), digest: 0, ledgers: {}, failAfterAdjust: false,
+    order: { id: 'gid://shopify/Order/5', name: '#1070', cancelledAt: null, sourceName: 'web', customAttributes: [{ key: 'preorder', value: 'yes' }],
       lineItems: { nodes: [line('a', 'pill-pod', 2), line('b', 'powder-pod', 2)] }, refunds: [], ...extra } }
   state.api = async (q, v) => {
     await null
-    if (q.includes('GiftOrder')) return { order: structuredClone(state.order) }
+    if (q.includes('GiftOrder')) return { order: structuredClone({ ...state.order, ledger: state.ledgers[v.key] || null }) }
     if (q.includes('productVariants(')) return { productVariants: { nodes: [{ sku: v.q.slice(4), inventoryItem: { id: v.q.includes('LID') ? 'lid' : 'scooper' } }] } }
     if (q.includes('productVariant(')) return { productVariant: { inventoryItem: { id: v.id.endsWith('97441') ? 'lid' : 'scooper' } } }
     if (q.includes('metafieldsSet')) {
       const m = v.m[0]
-      if ((state.order.ledger?.compareDigest ?? null) !== m.compareDigest) return { metafieldsSet: { metafields: [], userErrors: [{ message: 'stale' }] } }
+      if ((state.ledgers[m.key]?.compareDigest ?? null) !== m.compareDigest) return { metafieldsSet: { metafields: [], userErrors: [{ message: 'stale' }] } }
       if (state.failAfterAdjust && !JSON.parse(m.value).pending) { state.failAfterAdjust = false; throw new Error('network') }
-      state.order.ledger = { value: m.value, compareDigest: 'd' + ++state.digest }
-      return { metafieldsSet: { metafields: [{ compareDigest: state.order.ledger.compareDigest }], userErrors: [] } }
+      state.ledgers[m.key] = { value: m.value, compareDigest: 'd' + ++state.digest }
+      return { metafieldsSet: { metafields: [{ compareDigest: state.ledgers[m.key].compareDigest }], userErrors: [] } }
     }
     if (!state.keys.has(v.key)) {
       state.keys.add(v.key)
@@ -99,6 +99,22 @@ await test('live: off unless GIFT_INVENTORY=on, skips draft orders and TEST pods
     await send(s, 'orders/create', LIVE, e); assert.equal(s.stock.lid, moved ? 98 : 100)
   }
   const s = shop(live); await send(s, 'orders/create', PREVIEW); assert.equal(s.stock.lid, 100)
+})
+await test('preview: real orders (draft or Shopify checkout) are never written to', async () => {
+  const live = S.variantsFor('pilrsystems.com'), testPods = S.variantsFor('localhost')
+  const mixed = shop(testPods); mixed.order.lineItems.nodes.push({ id: 'z', quantity: 1, variant: { id: 'gid://shopify/ProductVariant/' + live['pill-pod'] } })
+  for (const s of [shop(live), shop(live, { sourceName: 'shopify_draft_order' }), mixed]) {
+    for (const topic of ['orders/create', 'orders/cancelled', 'orders/edited', 'refunds/create']) await send(s, topic)
+    assert.equal(s.log.length, 0); assert.deepEqual(s.ledgers, {})
+  }
+})
+await test('a test order seen by the live site later moves no real stock, and the reverse', async () => {
+  const on = { ...env, GIFT_INVENTORY: 'on' }
+  for (const [variants, first, second] of [[S.variantsFor('localhost'), PREVIEW, LIVE], [S.variantsFor('pilrsystems.com'), LIVE, PREVIEW]]) {
+    const s = shop(variants); await send(s, 'orders/create', first, on); const moved = s.log.length
+    s.order.cancelledAt = 'now'; await send(s, 'orders/cancelled', second, on); await send(s, 'refunds/create', second, on)
+    assert.equal(s.log.length, moved)
+  }
 })
 await test('bad signature refused', async () => {
   const s = shop(S.variantsFor('localhost'))

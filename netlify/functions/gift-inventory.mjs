@@ -26,10 +26,11 @@ const API_VERSION = '2026-07'
 const LOCATION_ID = 'gid://shopify/Location/90645102817'   // Town Creek Dr, the store's only location
 const TOPICS = ['orders/create', 'orders/cancelled', 'orders/edited', 'refunds/create']
 
-// Previews never touch real stock: they use separate TEST products, found by SKU.
+// Previews never touch real stock: they use separate TEST products, found by SKU. Each side also keeps its own
+// record on the order, so a test order seen by the live site (or a real order seen by a preview) means nothing to it.
 export const SETTINGS = {
-  live: { gifts: { lid: { variant: '51750601097441' }, scooper: { variant: '51750588547297' } } },
-  test: { gifts: { lid: { sku: 'PILR-TEST-LID' }, scooper: { sku: 'PILR-TEST-SCOOPER' } } },
+  live: { ledgerKey: 'gift_stock', gifts: { lid: { variant: '51750601097441' }, scooper: { variant: '51750588547297' } } },
+  test: { ledgerKey: 'gift_stock_test', gifts: { lid: { sku: 'PILR-TEST-LID' }, scooper: { sku: 'PILR-TEST-SCOOPER' } } },
 }
 
 const gid = (type, id) => `gid://shopify/${type}/${id}`
@@ -54,22 +55,24 @@ export function podsOnOrder(order, variants) {
 }
 
 // Live: only orders from Shopify's checkout placed through the site. Draft orders already carry the gifts as lines.
-// Preview: any order with TEST pods (so test orders can be made in the admin).
+// Preview: orders with TEST pods and no real pod (draft orders allowed, so test orders can be made in the admin).
 export function isEligible(order, variants, isTest) {
-  const pods = globalThis.PilrPricing.POD_IDS.map((id) => gid('ProductVariant', variants[id]))
-  if (!order.lineItems.nodes.some((l) => l.variant && pods.includes(l.variant.id))) return false
-  if (isTest) return true
+  const P = globalThis.PilrPricing, S = globalThis.PilrStorefront
+  const idsIn = (set) => P.POD_IDS.map((id) => gid('ProductVariant', set[id]))
+  const has = (set) => order.lineItems.nodes.some((l) => l.variant && idsIn(set).includes(l.variant.id))
+  if (!has(variants)) return false
+  if (isTest) return !has(S.variantsFor('pilrsystems.com'))
   return order.sourceName !== 'shopify_draft_order' && (order.customAttributes || []).some((a) => a.key === 'preorder')
 }
 
-const ORDER_QUERY = `query GiftOrder($id: ID!) { order(id: $id) { id name sourceName customAttributes { key value }
-  ledger: metafield(namespace: "pilr", key: "gift_stock") { value compareDigest }
+const ORDER_QUERY = `query GiftOrder($id: ID!, $key: String!) { order(id: $id) { id name sourceName customAttributes { key value }
+  ledger: metafield(namespace: "pilr", key: $key) { value compareDigest }
   lineItems(first: 100) { nodes { id quantity variant { id } } }
   refunds(first: 50) { refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
 
-async function saveLedger(api, orderId, ledger, compareDigest) {
+async function saveLedger(api, orderId, key, ledger, compareDigest) {
   const data = await api(`mutation Save($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { metafields { compareDigest } userErrors { message } } }`,
-    { m: [{ ownerId: orderId, namespace: 'pilr', key: 'gift_stock', type: 'json', value: JSON.stringify(ledger), compareDigest }] })
+    { m: [{ ownerId: orderId, namespace: 'pilr', key, type: 'json', value: JSON.stringify(ledger), compareDigest }] })
   const errors = data.metafieldsSet.userErrors
   if (errors.length) throw new Error('ledger not saved: ' + errors.map((e) => e.message).join('; '))   // someone else got there: Shopify retries
   return data.metafieldsSet.metafields[0].compareDigest
@@ -85,10 +88,10 @@ async function inventoryItem(api, gift) {
 }
 
 // api(query, variables) -> data. Brings the gift stock in line with the order. Safe to run any number of times.
-export async function syncGiftStock(api, orderId, { variants, gifts, isTest }) {
+export async function syncGiftStock(api, orderId, { variants, gifts, ledgerKey, isTest }) {
   const changes = []
   for (let pass = 0; pass < 4; pass++) {
-    const { order } = await api(ORDER_QUERY, { id: orderId })
+    const { order } = await api(ORDER_QUERY, { id: orderId, key: ledgerKey })
     if (!order) throw new Error('order not found')
     let ledger = order.ledger ? JSON.parse(order.ledger.value) : null
     let digest = order.ledger ? order.ledger.compareDigest : null
@@ -99,16 +102,17 @@ export async function syncGiftStock(api, orderId, { variants, gifts, isTest }) {
       const target = globalThis.PilrPricing.gifts(podsOnOrder(order, variants))
       if (target.lid === applied.lid && target.scooper === applied.scooper) return { order: order.name, applied, changes }
       // Written down BEFORE the stock moves; only one of two simultaneous webhooks can win this.
-      ledger = { applied, seq: (ledger ? ledger.seq : 0) + 1, pending: target }
-      digest = await saveLedger(api, orderId, ledger, digest)
+      ledger = { applied, seq: (ledger ? ledger.seq : 0) + 1, pending: target, groups: (ledger && ledger.groups) || [] }
+      digest = await saveLedger(api, orderId, ledgerKey, ledger, digest)
     }
 
+    const groups = [...(ledger.groups || [])]   // the id of every stock change, for the reconciliation check
     // delta is the stock change: more gifts on the order = less stock.
     for (const key of ['lid', 'scooper']) {
       const delta = ledger.applied[key] - ledger.pending[key]
       if (!delta) continue
       const number = String(order.name).replace(/\D/g, '')
-      const data = await api(`mutation Adjust($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { userErrors { message } } }`, {
+      const data = await api(`mutation Adjust($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { message } } }`, {
         key: `pilr-gift-${orderId.split('/').pop()}-${ledger.seq}-${key}`,   // a retry of this same step is applied once
         input: {
           name: 'available',
@@ -119,9 +123,11 @@ export async function syncGiftStock(api, orderId, { variants, gifts, isTest }) {
       })
       const errors = data.inventoryAdjustQuantities.userErrors
       if (errors.length) throw new Error('stock not adjusted: ' + errors.map((e) => e.message).join('; '))
+      const group = data.inventoryAdjustQuantities.inventoryAdjustmentGroup
+      if (group) groups.push(group.id)
       changes.push({ gift: key, delta, note: `Free gift — Order ${order.name}` })
     }
-    await saveLedger(api, orderId, { applied: ledger.pending, seq: ledger.seq }, digest)
+    await saveLedger(api, orderId, ledgerKey, { applied: ledger.pending, seq: ledger.seq, groups }, digest)
   }
   throw new Error('order kept changing')
 }
@@ -172,7 +178,7 @@ export async function handleWebhook(request, env, makeApi = adminApi) {
     const body = JSON.parse(raw)
     const id = topic === 'orders/edited' ? body.order_edit && body.order_edit.order_id : topic === 'refunds/create' ? body.order_id : body.id
     if (!/^\d+$/.test(String(id))) return reply(200, { skipped: 'no order id' })
-    const result = await syncGiftStock(await makeApi(env), gid('Order', id), { variants: S.variantsFor(host), gifts: SETTINGS[isTest ? 'test' : 'live'].gifts, isTest })
+    const result = await syncGiftStock(await makeApi(env), gid('Order', id), { variants: S.variantsFor(host), ...SETTINGS[isTest ? 'test' : 'live'], isTest })
     console.log('gift stock', topic, id, JSON.stringify(result))
     return reply(200, result)
   } catch (err) {
