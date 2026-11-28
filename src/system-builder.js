@@ -1557,7 +1557,7 @@ function makeLidRow(chevron) {
   return `<div class="sys-acc-row">
     <button class="sys-acc-header">
       <span class="sys-acc-dot"></span>
-      <span class="sys-acc-name"><strong class="sys-acc-title">Free ${FREE_LID.title}${lids > 1 ? ` ×${lids}` : ''}</strong><span class="sys-acc-supp"><em>Included with your pods</em></span></span>
+      <span class="sys-acc-name"><strong class="sys-acc-title">Free ${FREE_LID.title} ×${lids}</strong><span class="sys-acc-supp"><em>Included with your pods</em></span></span>
       <span class="sys-acc-price"><span class="sys-acc-price-strike">${formatPrice(FREE_LID.listPrice * lids)}</span>Free</span>
       ${chevron}
     </button>

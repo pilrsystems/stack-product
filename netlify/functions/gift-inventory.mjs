@@ -1,0 +1,182 @@
+/* ─────────────────────────────────────────────
+   Free-gift stock for orders from Shopify's own checkout.
+
+   The free lid and scooper are not order lines there, so Shopify does not move their stock. Shopify calls this
+   (webhooks: order creation, cancellation, edit, refund create) and it adjusts the stock to match the order:
+     lids    = 1 per 3 pods, rounded up
+     scooper = 1 if there is any Powder Pod (never more than 1)        (the rule: public/pilr-pricing.js gifts())
+   Pods that count = pods still on the order, plus pods refunded WITHOUT restock (their gifts stay out).
+   A cancelled order counts only the pods refunded without restock.
+
+   The webhook body is only used for the order id; the order itself is read from Shopify. What has been taken from
+   stock is saved on the order (metafield pilr.gift_stock), and only the difference is adjusted, so repeated or
+   out-of-order webhooks cannot count twice. Each adjustment carries gid://pilr-free-gift/Order/<order number>.
+
+   Environment (Cloudflare):
+     SHOPIFY_WEBHOOK_SECRET   signing key from Shopify admin > Settings > Notifications > Webhooks
+     GIFT_INVENTORY=on        required on the live site (set at the switch). Previews are always on, TEST pods only.
+     SHOPIFY_STORE_DOMAIN, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET   app scopes: read_orders, write_orders,
+                              read_products, write_inventory
+──────────────────────────────────────────────── */
+import '../../public/pilr-pricing.js'
+import '../../public/pilr-storefront.js'   // isTestHost and the variant ids
+
+const API_VERSION = '2026-07'
+const LOCATION_ID = 'gid://shopify/Location/90645102817'   // Town Creek Dr, the store's only location
+const TOPICS = ['orders/create', 'orders/cancelled', 'orders/edited', 'refunds/create']
+
+// Previews never touch real stock: they use separate TEST products, found by SKU.
+export const SETTINGS = {
+  live: { gifts: { lid: { variant: '51750601097441' }, scooper: { variant: '51750588547297' } } },
+  test: { gifts: { lid: { sku: 'PILR-TEST-LID' }, scooper: { sku: 'PILR-TEST-SCOOPER' } } },
+}
+
+const gid = (type, id) => `gid://shopify/${type}/${id}`
+const NONE = { lid: 0, scooper: 0 }
+
+// order: as returned by ORDER_QUERY. -> { 'pill-pod': n, ... } counting only the pods whose gifts should be out.
+export function podsOnOrder(order, variants) {
+  const P = globalThis.PilrPricing
+  const idOf = {}
+  P.POD_IDS.forEach((id) => { idOf[gid('ProductVariant', variants[id])] = id })
+  const kept = {}   // line id -> units refunded without restock
+  for (const refund of order.refunds || []) {
+    for (const r of refund.refundLineItems.nodes) if (r.restockType === 'NO_RESTOCK') kept[r.lineItem.id] = (kept[r.lineItem.id] || 0) + r.quantity
+  }
+  const qty = {}
+  for (const line of order.lineItems.nodes) {
+    const id = line.variant && idOf[line.variant.id]
+    if (!id) continue
+    const n = (order.cancelledAt ? 0 : line.currentQuantity) + (kept[line.id] || 0)
+    qty[id] = (qty[id] || 0) + n
+  }
+  return qty
+}
+
+// Live: only orders from Shopify's checkout placed through the site. Draft orders already carry the gifts as lines.
+// Preview: any order with TEST pods (so test orders can be made in the admin).
+export function isEligible(order, variants, isTest) {
+  const pods = globalThis.PilrPricing.POD_IDS.map((id) => gid('ProductVariant', variants[id]))
+  if (!order.lineItems.nodes.some((l) => l.variant && pods.includes(l.variant.id))) return false
+  if (isTest) return true
+  return order.sourceName !== 'shopify_draft_order' && (order.customAttributes || []).some((a) => a.key === 'preorder')
+}
+
+const ORDER_QUERY = `query GiftOrder($id: ID!) { order(id: $id) { id name cancelledAt sourceName customAttributes { key value }
+  ledger: metafield(namespace: "pilr", key: "gift_stock") { value compareDigest }
+  lineItems(first: 100) { nodes { id quantity currentQuantity variant { id } } }
+  refunds(first: 50) { refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
+
+async function saveLedger(api, orderId, ledger, compareDigest) {
+  const data = await api(`mutation Save($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { metafields { compareDigest } userErrors { message } } }`,
+    { m: [{ ownerId: orderId, namespace: 'pilr', key: 'gift_stock', type: 'json', value: JSON.stringify(ledger), compareDigest }] })
+  const errors = data.metafieldsSet.userErrors
+  if (errors.length) throw new Error('ledger not saved: ' + errors.map((e) => e.message).join('; '))   // someone else got there: Shopify retries
+  return data.metafieldsSet.metafields[0].compareDigest
+}
+
+async function inventoryItem(api, gift) {
+  const data = gift.variant
+    ? await api(`query V($id: ID!) { productVariant(id: $id) { inventoryItem { id } } }`, { id: gid('ProductVariant', gift.variant) })
+    : await api(`query V($q: String!) { productVariants(first: 2, query: $q) { nodes { sku inventoryItem { id } } } }`, { q: 'sku:' + gift.sku })
+  const found = gift.variant ? [data.productVariant].filter(Boolean) : data.productVariants.nodes.filter((v) => v.sku === gift.sku)
+  if (found.length !== 1) throw new Error('gift product not found: ' + (gift.sku || gift.variant))
+  return found[0].inventoryItem.id
+}
+
+// api(query, variables) -> data. Brings the gift stock in line with the order. Safe to run any number of times.
+export async function syncGiftStock(api, orderId, { variants, gifts, isTest }) {
+  const changes = []
+  for (let pass = 0; pass < 4; pass++) {
+    const { order } = await api(ORDER_QUERY, { id: orderId })
+    if (!order) throw new Error('order not found')
+    let ledger = order.ledger ? JSON.parse(order.ledger.value) : null
+    let digest = order.ledger ? order.ledger.compareDigest : null
+    if (!ledger && !isEligible(order, variants, isTest)) return { skipped: 'not a gift order', changes }
+
+    if (!ledger || !ledger.pending) {
+      const applied = ledger ? ledger.applied : NONE
+      const target = globalThis.PilrPricing.gifts(podsOnOrder(order, variants))
+      if (target.lid === applied.lid && target.scooper === applied.scooper) return { order: order.name, applied, changes }
+      // Written down BEFORE the stock moves; only one of two simultaneous webhooks can win this.
+      ledger = { applied, seq: (ledger ? ledger.seq : 0) + 1, pending: target }
+      digest = await saveLedger(api, orderId, ledger, digest)
+    }
+
+    // delta is the stock change: more gifts on the order = less stock.
+    for (const key of ['lid', 'scooper']) {
+      const delta = ledger.applied[key] - ledger.pending[key]
+      if (!delta) continue
+      const number = String(order.name).replace(/\D/g, '')
+      const data = await api(`mutation Adjust($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { userErrors { message } } }`, {
+        key: `pilr-gift-${orderId.split('/').pop()}-${ledger.seq}-${key}`,   // a retry of this same step is applied once
+        input: {
+          name: 'available',
+          reason: delta < 0 ? 'promotion' : 'restock',
+          referenceDocumentUri: `gid://pilr-free-gift/Order/${number}`,
+          changes: [{ inventoryItemId: await inventoryItem(api, gifts[key]), locationId: LOCATION_ID, delta, changeFromQuantity: null }],
+        },
+      })
+      const errors = data.inventoryAdjustQuantities.userErrors
+      if (errors.length) throw new Error('stock not adjusted: ' + errors.map((e) => e.message).join('; '))
+      changes.push({ gift: key, delta, note: `Free gift — Order ${order.name}` })
+    }
+    await saveLedger(api, orderId, { applied: ledger.pending, seq: ledger.seq }, digest)
+  }
+  throw new Error('order kept changing')
+}
+
+export async function validSignature(rawBody, signature, secret) {
+  if (!signature || !secret) return false
+  const enc = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+  let given
+  try { given = Uint8Array.from(atob(signature), (c) => c.charCodeAt(0)) } catch (_) { return false }
+  return crypto.subtle.verify('HMAC', key, given, enc.encode(rawBody))
+}
+
+async function adminApi(env) {
+  const domain = env.SHOPIFY_STORE_DOMAIN
+  const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET }),
+  })
+  const token = (await res.json().catch(() => ({}))).access_token
+  if (!token) throw new Error('Shopify token exchange failed: HTTP ' + res.status)
+  return async (query, variables) => {
+    const r = await fetch(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token },
+      body: JSON.stringify({ query, variables }),
+    })
+    const payload = await r.json()
+    if (!r.ok || payload.errors || !payload.data) throw new Error('Shopify: ' + JSON.stringify(payload.errors || r.status).slice(0, 400))
+    return payload.data
+  }
+}
+
+// Any reply other than 200 makes Shopify try the webhook again later.
+export async function handleWebhook(request, env, makeApi = adminApi) {
+  const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  if (request.method !== 'POST') return reply(405, { error: 'POST only' })
+  const raw = await request.text()
+  if (!await validSignature(raw, request.headers.get('x-shopify-hmac-sha256'), env.SHOPIFY_WEBHOOK_SECRET)) return reply(401, { error: 'bad signature' })
+  const topic = request.headers.get('x-shopify-topic')
+  if (!TOPICS.includes(topic)) return reply(200, { skipped: 'topic ' + topic })
+  const S = globalThis.PilrStorefront
+  const host = new URL(request.url).hostname
+  const isTest = S.isTestHost(host)
+  if (!isTest && String(env.GIFT_INVENTORY || '').toLowerCase() !== 'on') return reply(200, { skipped: 'GIFT_INVENTORY is not on' })
+  try {
+    const body = JSON.parse(raw)
+    const id = topic === 'orders/edited' ? body.order_edit && body.order_edit.order_id : topic === 'refunds/create' ? body.order_id : body.id
+    if (!/^\d+$/.test(String(id))) return reply(200, { skipped: 'no order id' })
+    const result = await syncGiftStock(await makeApi(env), gid('Order', id), { variants: S.variantsFor(host), gifts: SETTINGS[isTest ? 'test' : 'live'].gifts, isTest })
+    console.log('gift stock', topic, id, JSON.stringify(result))
+    return reply(200, result)
+  } catch (err) {
+    console.error('gift stock failed', topic, err && err.message)
+    return reply(500, { error: 'will retry' })
+  }
+}

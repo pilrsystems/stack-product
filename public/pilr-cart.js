@@ -604,12 +604,12 @@
   function drawerGiftRowHtml(gift) {
     return drawerRowHtml({
       key: gift.id,
-      title: gift.title,
+      title: gift.title + ' \u00d7' + gift.quantity,
       image: gift.image,
       href: PRODUCT_PAGE_BY_ID[gift.id] || null,
       priceInner: freeGiftPriceHtml(gift.listTotal),
       desc: CATALOG_BLURB_BY_ID[gift.id] || PRODUCT_BLURB_BY_ID[gift.id],
-      qtyHtml: '<div class="cart-drawer-qty-ctrl cart-drawer-qty-ctrl--static"><span class="cart-drawer-qty-val">' + gift.quantity + '</span></div>',
+      qtyHtml: '',
     })
   }
 

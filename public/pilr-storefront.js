@@ -12,7 +12,8 @@
   function isTestHost(host) { return /\.stack-product-dpu\.pages\.dev$/.test(host) || host === 'localhost' || host === '127.0.0.1' }
   function variantsFor(host) { return isTestHost(host) ? TEST_VARIANTS : LIVE_VARIANTS }
 
-  // items: the site cart [{ id, quantity }]. Pod lines first; the first carries the free-gift note.
+  // items: the site cart [{ id, quantity }]. Pod lines first. ONE pod line carries the free-gift note for the whole
+  // order. Shopify lists lines newest first, so the last pod line sent is the first one shown.
   // A paid add-on (travel-scooper, single-lid, or a later "+$11 scooper" checkbox) is just another item.
   function buildInput(opts) {
     var P = global.PilrPricing
@@ -20,9 +21,10 @@
     var qty = {}
     opts.items.forEach(function (i) { if (variants[i.id] && i.quantity > 0) qty[i.id] = (qty[i.id] || 0) + i.quantity })
     var note = P.includesText(P.gifts(qty))
+    var noteOn = P.POD_IDS.filter(function (id) { return variants[id] && qty[id] }).pop()
     var lines = Object.keys(variants).filter(function (id) { return qty[id] }).map(function (id) {
       var line = { merchandiseId: 'gid://shopify/ProductVariant/' + variants[id], quantity: qty[id] }
-      if (note && P.POD_IDS.indexOf(id) !== -1) { line.attributes = [{ key: 'Includes', value: note }]; note = '' }
+      if (note && id === noteOn) line.attributes = [{ key: 'Order includes', value: note }]
       return line
     })
     return {
