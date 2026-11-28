@@ -115,7 +115,7 @@ export function buildLines(qty, prices, currency, variants = VARIANT_ID) {
     if (!qty[id]) continue
     const line = { variantId: gid(id), quantity: qty[id], ...override(id) }
     // A fixed amount per unit, so the order matches the site and Shopify's checkout to the cent.
-    if (priced.lines[id].off > 0) line.appliedDiscount = { title: `${priced.percent}% off ${priced.count} pods`, valueType: 'FIXED_AMOUNT', value: priced.lines[id].off }
+    if (priced.lines[id].off > 0) line.appliedDiscount = { title: `${priced.percent}% off ${priced.count} pods`, valueType: 'FIXED_AMOUNT', value: priced.lines[id].off, amountWithCurrency: { amount: String(priced.lines[id].off), currencyCode: cur } }
     lines.push(line)
   }
 
@@ -238,7 +238,7 @@ export default async (req) => {
           input: {
             lineItems: order.lines,
             tags: promo ? ['preorder', 'promo-' + promo.code.toLowerCase()] : ['preorder'],
-            ...(codeOff ? { appliedDiscount: { title: promo.code, description: promo.percent + '% off your order', valueType: 'FIXED_AMOUNT', value: codeOff } } : {}),
+            ...(codeOff ? { appliedDiscount: { title: promo.code, description: promo.percent + '% off your order', valueType: 'FIXED_AMOUNT', value: codeOff, amountWithCurrency: { amount: String(codeOff), currencyCode: orderCurrency } } } : {}),
             // No shipping line is added here: Shopify picks the shipping rate from the address the customer enters at checkout
             // (free shipping for the US is a rate in Shopify's shipping settings; Managed Markets prices every other country).
             // A line added here would stay on the order whatever country the customer switches to.
