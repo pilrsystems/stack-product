@@ -97,6 +97,17 @@ function htmlPartials() {
 }
 
 
+// Adds src/attribution.js (saves where the visitor came from) to every page, so a new page cannot miss it.
+function attributionScript() {
+  return {
+    name: 'attribution-script',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/attribution.js' }, injectTo: 'head' }],
+    },
+  }
+}
+
 // Images that are only named inside JavaScript (the home page hero slides, videos, posters) are
 // not seen by Vite's build, so they were missing from the live site. After the build, this copies
 // every images/... file that a page or script mentions into dist at the same path.
@@ -154,7 +165,7 @@ function devGeo() {
 
 export default defineConfig({
   base: '/',
-  plugins: [htmlPartials(), copyReferencedImages(), devGeo()],
+  plugins: [htmlPartials(), attributionScript(), copyReferencedImages(), devGeo()],
   server: {
     allowedHosts: true,
   },

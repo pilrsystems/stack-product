@@ -34,6 +34,7 @@ const ENV = () => globalThis.__ENV || (typeof process !== 'undefined' && process
 
 import { countOrders } from './preorder-count.mjs'
 import { RATES, currencyForCountry, isKnownCountry } from './currency.mjs'
+import { attributionAttributes } from './attribution.mjs'
 
 const ADMIN_API_VERSION = '2024-10'
 const TOKEN_REFRESH_BUFFER_MS = 60_000
@@ -233,6 +234,9 @@ export default async (req) => {
   const lineItems = buildLines(normaliseCart(body))
   if (!lineItems.length) return json(400, { error: 'empty cart' })
 
+  // Where the buyer came from (UTM values, referrer, landing page), from the site's first-party cookie.
+  const attribution = attributionAttributes(req.headers.get('cookie'))
+
   // Shopper's currency / country (from the site's currency picker). Anything unknown falls back to US dollars.
   const currency = body && RATES[body.currency] && body.currency !== 'USD' ? body.currency : null
   const marketCountry = currency && /^[A-Za-z]{2}$/.test(String(body.country || '')) ? String(body.country).toUpperCase() : null
@@ -288,6 +292,7 @@ export default async (req) => {
             // (free shipping for the US is a rate in Shopify's shipping settings; Managed Markets prices every other country).
             // A line added here would stay on the order whatever country the customer switches to.
             note: 'Pre-order placed on the pilr site',
+            ...(attribution.length ? { customAttributes: attribution } : {}),
             ...(useCurrency && currency ? { presentmentCurrencyCode: currency } : {}),
             ...(useCurrency && marketCountry ? { marketRegionCountryCode: marketCountry } : {}),
             ...(addressCountry ? { shippingAddress: { countryCode: addressCountry } } : {}),
