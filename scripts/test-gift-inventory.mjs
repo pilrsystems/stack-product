@@ -10,7 +10,7 @@ for (const [pods, powder, lid] of [[1, 0, 1], [3, 1, 1], [4, 2, 2], [6, 6, 2], [
 const env = { SHOPIFY_WEBHOOK_SECRET: 's' }
 const PREVIEW = 'https://x.stack-product-dpu.pages.dev', LIVE = 'https://pilrsystems.com'
 function shop(variants, extra = {}) {
-  const line = (id, pod, n) => ({ id, quantity: n, currentQuantity: n, variant: { id: 'gid://shopify/ProductVariant/' + variants[pod] } })
+  const line = (id, pod, n) => ({ id, quantity: n, variant: { id: 'gid://shopify/ProductVariant/' + variants[pod] } })
   const state = { stock: { lid: 100, scooper: 100 }, log: [], keys: new Set(), digest: 0, failAfterAdjust: false,
     order: { id: 'gid://shopify/Order/5', name: '#1070', cancelledAt: null, sourceName: 'web', customAttributes: [{ key: 'preorder', value: 'yes' }], ledger: null,
       lineItems: { nodes: [line('a', 'pill-pod', 2), line('b', 'powder-pod', 2)] }, refunds: [], ...extra } }
@@ -39,23 +39,47 @@ const send = (state, topic, base = PREVIEW, e = env, sign = 's') => {
   const body = JSON.stringify(topic === 'orders/edited' ? { order_edit: { order_id: 5 } } : topic === 'refunds/create' ? { order_id: 5 } : { id: 5 })
   return handleWebhook(new Request(base + '/api/gift-inventory', { method: 'POST', body, headers: { 'x-shopify-topic': topic, 'x-shopify-hmac-sha256': createHmac('sha256', sign).update(body).digest('base64') } }), e, async () => state.api)
 }
-const refund = (s, id, n, restockType) => { s.order.refunds.push({ refundLineItems: { nodes: [{ quantity: n, restockType, lineItem: { id } }] } }); s.order.lineItems.nodes.find((l) => l.id === id).currentQuantity -= n }
-const show = (name, s) => console.log(`${name.padEnd(44)} lids ${s.stock.lid}  scoopers ${s.stock.scooper}`)
+const refund = (s, id, n, restockType) => { s.order.refunds.push({ refundLineItems: { nodes: [{ quantity: n, restockType, lineItem: { id } }] } }) }
+const show = (name, s) => process.stdout.write('TABLE ' + `${name.padEnd(44)} lids ${s.stock.lid}  scoopers ${s.stock.scooper}\n`)
 let t = 0
 async function test(name, fn) { await fn(); t++ ; console.log('ok', name) }
 
-await test('create, repeat, partial refunds, cancel', async () => {
-  const s = shop(S.variantsFor('x.stack-product-dpu.pages.dev'))
-  await send(s, 'orders/create'); show('create 2 small + 2 powder', s); assert.deepEqual(s.stock, { lid: 98, scooper: 99 })
-  await send(s, 'orders/create'); assert.deepEqual(s.stock, { lid: 98, scooper: 99 })
-  refund(s, 'a', 1, 'RETURN'); await send(s, 'refunds/create'); show('refund 1 small, restocked (3 pods)', s); assert.deepEqual(s.stock, { lid: 99, scooper: 99 })
-  refund(s, 'b', 2, 'NO_RESTOCK'); await send(s, 'refunds/create'); show('refund 2 powder, NOT restocked', s); assert.deepEqual(s.stock, { lid: 99, scooper: 99 })
-  s.order.cancelledAt = 'now'; await send(s, 'orders/cancelled'); show('cancel (the 2 unrestocked pods keep gifts)', s); assert.deepEqual(s.stock, { lid: 99, scooper: 99 })
+const newShop = () => shop(S.variantsFor('localhost'))
+const is = (s, lid, scooper) => assert.deepEqual(s.stock, { lid, scooper })
+// Cancelling in Shopify records the refunded units as CANCEL (restocked) or NO_RESTOCK, or records nothing.
+const cancel = async (s, restockType) => {
+  s.order.cancelledAt = 'now'
+  if (restockType) for (const l of s.order.lineItems.nodes) {
+    const done = s.order.refunds.flatMap((r) => r.refundLineItems.nodes).filter((r) => r.lineItem.id === l.id).reduce((n, r) => n + r.quantity, 0)
+    if (l.quantity > done) refund(s, l.id, l.quantity - done, restockType)
+  }
+  await send(s, 'orders/cancelled'); await send(s, 'refunds/create')
+}
+
+await test('create, repeat, partial refunds, cancel without restock', async () => {
+  const s = newShop()
+  await send(s, 'orders/create'); show('create: 2 small + 2 powder', s); is(s, 98, 99)
+  await send(s, 'orders/create'); is(s, 98, 99)
+  refund(s, 'a', 1, 'RETURN'); await send(s, 'refunds/create'); show('refund 1 small, restocked (3 pods left)', s); is(s, 99, 99)
+  refund(s, 'b', 2, 'NO_RESTOCK'); await send(s, 'refunds/create'); show('refund 2 powder, NOT restocked', s); is(s, 99, 99)
+  await cancel(s, 'NO_RESTOCK'); show('cancel the rest, NOT restocked', s); is(s, 99, 99)
   console.log(s.log.join('\n'))
 })
-await test('plain cancel returns everything', async () => {
-  const s = shop(S.variantsFor('localhost'))
-  await send(s, 'orders/create'); s.order.cancelledAt = 'now'; await send(s, 'orders/cancelled'); await send(s, 'refunds/create'); assert.deepEqual(s.stock, { lid: 100, scooper: 100 })
+await test('cancel with restock returns everything', async () => {
+  const s = newShop(); await send(s, 'orders/create'); await cancel(s, 'CANCEL'); show('new order, cancel WITH restock', s); is(s, 100, 100)
+})
+await test('cancel without restock returns nothing', async () => {
+  for (const type of ['NO_RESTOCK', null]) {
+    const s = newShop(); await send(s, 'orders/create'); await cancel(s, type); show(`new order, cancel, NOT restocked${type ? '' : ', no refund'}`, s); is(s, 98, 99)
+  }
+})
+await test('powder pods restocked: the scooper comes back only with the last one', async () => {
+  const s = newShop(); await send(s, 'orders/create')
+  refund(s, 'b', 1, 'RETURN'); await send(s, 'refunds/create'); show('new order, restock 1 powder', s); is(s, 99, 99)
+  refund(s, 'b', 1, 'RETURN'); await send(s, 'refunds/create'); show('  then restock the other powder', s); is(s, 99, 100)
+})
+await test('cancelled with restock before the first webhook arrives: nothing moves', async () => {
+  const s = newShop(); await cancel(s, 'CANCEL'); await send(s, 'orders/create'); is(s, 100, 100); assert.equal(s.log.length, 0)
 })
 await test('simultaneous webhooks count once', async () => {
   const s = shop(S.variantsFor('localhost'))

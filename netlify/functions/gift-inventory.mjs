@@ -5,8 +5,9 @@
    (webhooks: order creation, cancellation, edit, refund create) and it adjusts the stock to match the order:
      lids    = 1 per 3 pods, rounded up
      scooper = 1 if there is any Powder Pod (never more than 1)        (the rule: public/pilr-pricing.js gifts())
-   Pods that count = pods still on the order, plus pods refunded WITHOUT restock (their gifts stay out).
-   A cancelled order counts only the pods refunded without restock.
+   Gifts go back into stock ONLY when pods are restocked on a cancel or refund ("Restock items" ticked).
+   So the pods that count = every pod ever on the order, minus the units Shopify recorded as restocked.
+   Cancelling or refunding without restock changes nothing: the customer may have kept the gifts.
 
    The webhook body is only used for the order id; the order itself is read from Shopify. What has been taken from
    stock is saved on the order (metafield pilr.gift_stock), and only the difference is adjusted, so repeated or
@@ -34,21 +35,20 @@ export const SETTINGS = {
 const gid = (type, id) => `gid://shopify/${type}/${id}`
 const NONE = { lid: 0, scooper: 0 }
 
-// order: as returned by ORDER_QUERY. -> { 'pill-pod': n, ... } counting only the pods whose gifts should be out.
+// order: as returned by ORDER_QUERY. -> { 'pill-pod': n, ... } counting the pods whose gifts should be out of stock.
+const RESTOCKED = ['RETURN', 'CANCEL', 'LEGACY_RESTOCK']   // Shopify's restock types; NO_RESTOCK is the other one
 export function podsOnOrder(order, variants) {
   const P = globalThis.PilrPricing
   const idOf = {}
   P.POD_IDS.forEach((id) => { idOf[gid('ProductVariant', variants[id])] = id })
-  const kept = {}   // line id -> units refunded without restock
+  const restocked = {}   // line id -> units put back into stock
   for (const refund of order.refunds || []) {
-    for (const r of refund.refundLineItems.nodes) if (r.restockType === 'NO_RESTOCK') kept[r.lineItem.id] = (kept[r.lineItem.id] || 0) + r.quantity
+    for (const r of refund.refundLineItems.nodes) if (RESTOCKED.includes(r.restockType)) restocked[r.lineItem.id] = (restocked[r.lineItem.id] || 0) + r.quantity
   }
   const qty = {}
   for (const line of order.lineItems.nodes) {
     const id = line.variant && idOf[line.variant.id]
-    if (!id) continue
-    const n = (order.cancelledAt ? 0 : line.currentQuantity) + (kept[line.id] || 0)
-    qty[id] = (qty[id] || 0) + n
+    if (id) qty[id] = (qty[id] || 0) + Math.max(0, line.quantity - (restocked[line.id] || 0))
   }
   return qty
 }
@@ -62,9 +62,9 @@ export function isEligible(order, variants, isTest) {
   return order.sourceName !== 'shopify_draft_order' && (order.customAttributes || []).some((a) => a.key === 'preorder')
 }
 
-const ORDER_QUERY = `query GiftOrder($id: ID!) { order(id: $id) { id name cancelledAt sourceName customAttributes { key value }
+const ORDER_QUERY = `query GiftOrder($id: ID!) { order(id: $id) { id name sourceName customAttributes { key value }
   ledger: metafield(namespace: "pilr", key: "gift_stock") { value compareDigest }
-  lineItems(first: 100) { nodes { id quantity currentQuantity variant { id } } }
+  lineItems(first: 100) { nodes { id quantity variant { id } } }
   refunds(first: 50) { refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
 
 async function saveLedger(api, orderId, ledger, compareDigest) {
