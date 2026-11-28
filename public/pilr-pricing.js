@@ -7,9 +7,13 @@
   var TIER_PERCENT = [0, 0, 10, 19.07, 22, 25, 28]   // by total pods, 6+ capped; 19.07 makes one of each exactly $68.00
 
   function percentFor(pods) { return TIER_PERCENT[Math.min(pods, TIER_PERCENT.length - 1)] }
-  // Smallest unit of a currency: 100 for dollars, 1 for yen.
+  // Smallest unit of a currency as Shopify counts it (ISO 4217): 100 for dollars, 1 for yen. Not taken from the
+  // browser's Intl, which shows some currencies (e.g. HUF) without the decimals Shopify charges.
+  var NO_DECIMALS = ' BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF '
+  var THREE_DECIMALS = ' BHD IQD JOD KWD LYD OMR TND '
   function scale(currency) {
-    try { return Math.pow(10, new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).resolvedOptions().maximumFractionDigits) } catch (_) { return 100 }
+    var c = ' ' + (currency || 'USD') + ' '
+    return NO_DECIMALS.indexOf(c) !== -1 ? 1 : THREE_DECIMALS.indexOf(c) !== -1 ? 1000 : 100
   }
   // Shopify rounds every discount DOWN: per unit for a tier, on the order total for a code.
   // Whole-number arithmetic, so no floating point error can move a cent.
