@@ -39,7 +39,7 @@ const send = (state, topic, base = PREVIEW, e = env, sign = 's') => {
   const body = JSON.stringify(topic === 'orders/edited' ? { order_edit: { order_id: 5 } } : topic === 'refunds/create' ? { order_id: 5 } : { id: 5 })
   return handleWebhook(new Request(base + '/api/gift-inventory', { method: 'POST', body, headers: { 'x-shopify-topic': topic, 'x-shopify-hmac-sha256': createHmac('sha256', sign).update(body).digest('base64') } }), e, async () => state.api)
 }
-const refund = (s, id, n, restockType) => { s.order.refunds.push({ refundLineItems: { nodes: [{ quantity: n, restockType, lineItem: { id } }] } }) }
+const refund = (s, id, n, restockType, createdAt = '2026-11-28T10:00:00Z') => { s.order.refunds.push({ createdAt, refundLineItems: { nodes: [{ quantity: n, restockType, lineItem: { id } }] } }) }
 const show = (name, s) => process.stdout.write('TABLE ' + `${name.padEnd(44)} lids ${s.stock.lid}  scoopers ${s.stock.scooper}\n`)
 let t = 0
 async function test(name, fn) { await fn(); t++ ; console.log('ok', name) }
@@ -56,6 +56,28 @@ const cancel = async (s, restockType) => {
   await send(s, 'orders/cancelled'); await send(s, 'refunds/create')
 }
 
+// "Cancel order, refund later, restock ticked", exactly as Shopify recorded order #1071: no refund, only the event.
+const cancelRefundLater = async (s, restock) => {
+  s.order.cancelledAt = '2026-11-28T21:39:13Z'
+  s.order.events = { nodes: [{ createdAt: '2026-11-28T21:39:14Z', action: 'cancelled' }, ...(restock ? [{ createdAt: '2026-11-28T21:39:13Z', action: 'restock_line_items' }] : [])] }
+  await send(s, 'orders/cancelled')
+}
+await test('cancel with restock, refund later (no refund record): gifts return; the later refund changes nothing', async () => {
+  const s = newShop(); await send(s, 'orders/create'); await cancelRefundLater(s, true); show('cancel WITH restock, refund later', s); is(s, 100, 100)
+  refund(s, 'a', 2, 'NO_RESTOCK', '2026-11-28T22:00:00Z'); refund(s, 'b', 2, 'NO_RESTOCK', '2026-11-28T22:00:00Z'); await send(s, 'refunds/create'); show('  then the money is refunded', s); is(s, 100, 100)
+})
+await test('refund-later cancel arriving only with the later refund webhook', async () => {
+  const s = newShop(); await send(s, 'orders/create'); s.order.cancelledAt = '2026-11-28T21:39:13Z'; s.order.events = { nodes: [{ createdAt: '2026-11-28T21:39:13Z', action: 'restock_line_items' }] }
+  refund(s, 'a', 2, 'NO_RESTOCK', '2026-11-28T22:00:00Z'); await send(s, 'refunds/create'); is(s, 100, 100)
+})
+await test('pods refunded without restock stay out even if the rest is cancelled with restock', async () => {
+  const s = newShop(); await send(s, 'orders/create'); refund(s, 'b', 2, 'NO_RESTOCK'); await send(s, 'refunds/create'); await cancelRefundLater(s, true); show('2 powder kept, then cancel WITH restock', s); is(s, 99, 99)
+})
+await test('an older restock event does not count for a later cancel without restock', async () => {
+  const s = newShop(); await send(s, 'orders/create'); refund(s, 'a', 1, 'RETURN'); await send(s, 'refunds/create'); is(s, 99, 99)
+  s.order.cancelledAt = '2026-11-28T21:39:13Z'; s.order.events = { nodes: [{ createdAt: '2026-11-28T10:00:00Z', action: 'restock_line_items' }] }
+  await send(s, 'orders/cancelled'); is(s, 99, 99)
+})
 await test('create, repeat, partial refunds, cancel without restock', async () => {
   const s = newShop()
   await send(s, 'orders/create'); show('create: 2 small + 2 powder', s); is(s, 98, 99)

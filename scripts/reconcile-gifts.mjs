@@ -6,8 +6,9 @@
 //
 // data.json: { "orders": [...], "rows": [...] }, from these two read-only queries (Admin GraphQL, then ShopifyQL):
 //   orders(first: 100, query: "created_at:>='<switch time, ISO>'") { pageInfo { hasNextPage endCursor }   <- read every page
-//     nodes { name sourceName customAttributes { key value } lineItems(first: 100) { nodes { id quantity variant { id } } }
-//             refunds(first: 50) { refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }
+//     nodes { name sourceName cancelledAt events(first: 100, reverse: true) { nodes { createdAt ... on BasicEvent { action } } }
+//             customAttributes { key value } lineItems(first: 100) { nodes { id quantity variant { id } } }
+//             refunds(first: 50) { createdAt refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }
 //   FROM inventory_adjustment_history SHOW inventory_adjustment_change WHERE inventory_state = 'available'
 //     AND inventory_app_name = 'Pilr Review Discount' GROUP BY reference_document_uri, inventory_item_id
 //     SINCE <switch date> UNTIL today ORDER BY reference_document_uri LIMIT 1000        <- rows, as returned

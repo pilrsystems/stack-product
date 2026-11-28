@@ -7,6 +7,10 @@
      scooper = 1 if there is any Powder Pod (never more than 1)        (the rule: public/pilr-pricing.js gifts())
    Gifts go back into stock ONLY when pods are restocked on a cancel or refund ("Restock items" ticked).
    So the pods that count = every pod ever on the order, minus the units Shopify recorded as restocked.
+   Shopify records a restock in one of two places:
+     - on a refund (restock type per line), or
+     - for "Cancel order" with restock and the refund left for later: NO refund at all, only the timeline event
+       restock_line_items at the moment of cancelling. That cancel restocks everything still on the order.
    Cancelling or refunding without restock changes nothing: the customer may have kept the gifts.
 
    The webhook body is only used for the order id; the order itself is read from Shopify. What has been taken from
@@ -38,18 +42,35 @@ const NONE = { lid: 0, scooper: 0 }
 
 // order: as returned by ORDER_QUERY. -> { 'pill-pod': n, ... } counting the pods whose gifts should be out of stock.
 const RESTOCKED = ['RETURN', 'CANCEL', 'LEGACY_RESTOCK']   // Shopify's restock types; NO_RESTOCK is the other one
+const SAME_ACTION_MS = 10_000   // the restock event and the cancellation are written within a second or so of each other
+
+export function cancelRestocked(order) {
+  if (!order.cancelledAt) return false
+  const at = Date.parse(order.cancelledAt)
+  return ((order.events && order.events.nodes) || []).some((e) => e.action === 'restock_line_items' && Math.abs(Date.parse(e.createdAt) - at) <= SAME_ACTION_MS)
+}
+
 export function podsOnOrder(order, variants) {
   const P = globalThis.PilrPricing
   const idOf = {}
   P.POD_IDS.forEach((id) => { idOf[gid('ProductVariant', variants[id])] = id })
-  const restocked = {}   // line id -> units put back into stock
+  const everything = cancelRestocked(order)
+  const out = {}         // line id -> units refunded without restock before such a cancel (their gifts stay out)
+  const restocked = {}   // line id -> units put back into stock by a refund
   for (const refund of order.refunds || []) {
-    for (const r of refund.refundLineItems.nodes) if (RESTOCKED.includes(r.restockType)) restocked[r.lineItem.id] = (restocked[r.lineItem.id] || 0) + r.quantity
+    // After a restocking cancel, a later "no restock" refund is only the money: those units are already back.
+    const earlier = everything && Date.parse(refund.createdAt) < Date.parse(order.cancelledAt) - SAME_ACTION_MS
+    for (const r of refund.refundLineItems.nodes) {
+      if (RESTOCKED.includes(r.restockType)) restocked[r.lineItem.id] = (restocked[r.lineItem.id] || 0) + r.quantity
+      else if (earlier) out[r.lineItem.id] = (out[r.lineItem.id] || 0) + r.quantity
+    }
   }
   const qty = {}
   for (const line of order.lineItems.nodes) {
     const id = line.variant && idOf[line.variant.id]
-    if (id) qty[id] = (qty[id] || 0) + Math.max(0, line.quantity - (restocked[line.id] || 0))
+    if (!id) continue
+    const n = everything ? (out[line.id] || 0) : Math.max(0, line.quantity - (restocked[line.id] || 0))
+    qty[id] = (qty[id] || 0) + n
   }
   return qty
 }
@@ -65,10 +86,11 @@ export function isEligible(order, variants, isTest) {
   return order.sourceName !== 'shopify_draft_order' && (order.customAttributes || []).some((a) => a.key === 'preorder')
 }
 
-const ORDER_QUERY = `query GiftOrder($id: ID!, $key: String!) { order(id: $id) { id name sourceName customAttributes { key value }
+const ORDER_QUERY = `query GiftOrder($id: ID!, $key: String!) { order(id: $id) { id name sourceName cancelledAt
+  events(first: 100, reverse: true) { nodes { createdAt ... on BasicEvent { action } } } customAttributes { key value }
   ledger: metafield(namespace: "pilr", key: $key) { value compareDigest }
   lineItems(first: 100) { nodes { id quantity variant { id } } }
-  refunds(first: 50) { refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
+  refunds(first: 50) { createdAt refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
 
 async function saveLedger(api, orderId, key, ledger, compareDigest) {
   const data = await api(`mutation Save($m: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $m) { metafields { compareDigest } userErrors { message } } }`,
