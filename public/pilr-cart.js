@@ -604,7 +604,7 @@
   function drawerGiftRowHtml(gift) {
     return drawerRowHtml({
       key: gift.id,
-      title: gift.title + ' \u00d7' + gift.quantity,
+      title: gift.title + '\u00a0\u00d7' + gift.quantity,
       image: gift.image,
       href: PRODUCT_PAGE_BY_ID[gift.id] || null,
       priceInner: freeGiftPriceHtml(gift.listTotal),

@@ -462,7 +462,7 @@
 
   <script src="./pilr-pricing.js?v=20261128b"></script>
   <script src="./pilr-storefront.js?v=20261128c"></script>
-  <script src="./pilr-cart.js?v=20261128c"></script>
+  <script src="./pilr-cart.js?v=20261128d"></script>
   <script>
     // ── Nav dropdown ──────────────────────────────────────────────────
     const shopAllLi    = document.querySelector('.nav-has-dropdown')
@@ -567,7 +567,7 @@
       el.innerHTML = `
         <div class="cart-item-img"><img src="${gift.image}" alt="${gift.title}" /></div>
         <div class="cart-item-details">
-          <p class="cart-item-name">${gift.title} ×${gift.quantity}</p>
+          <p class="cart-item-name">${gift.title}&nbsp;×${gift.quantity}</p>
           <p class="cart-item-price">${PilrCart.freeGiftPriceHtml(gift.listTotal)}</p>
         </div>
       `
