@@ -160,7 +160,7 @@
     }).filter(Boolean))
   }
   // Never lets analytics break the cart.
-  function track(name, lines) {
+  function track(name, lines, currency) {
     try {
       if (typeof global.gtag !== 'function') return
       const items = lines.filter(l => GA_PRODUCT[l.id]).map(l => {
@@ -169,7 +169,7 @@
       })
       if (!items.length) return
       const value = money2(items.reduce((sum, i) => sum + i.price * i.quantity, 0))
-      global.gtag('event', name, { currency: currencyCode(), value, items })
+      global.gtag('event', name, { currency: currency || currencyCode(), value, items })
     } catch (_) {}
   }
   // added: { id: quantity }. Prices are what the cart now shows for one unit (the pod tier discount included).
@@ -1027,8 +1027,9 @@
   global.addEventListener('pilr:currency-changed', onCurrencyChanged)
   global.addEventListener('pilr:currency-ready', onCurrencyChanged)
 
-  // Page-load GA4 events: view_item on a product page, view_cart on the full cart page. They wait for the
-  // shopper's currency and Shopify's local prices (4 seconds at most), so the numbers match what is on screen.
+  // Page-load events. GA4 view_cart (full cart page) and Shopify's product view wait for the shopper's currency and
+  // Shopify's local prices (4 seconds at most), so the numbers match what is on screen. GA4 view_item does not wait:
+  // it is always the US list price in USD, sent at once so a quick exit is still counted.
   function whenPricesSettled(run) {
     let done = false
     const go = () => { if (!done) { done = true; run() } }
@@ -1041,7 +1042,14 @@
   }
   const pageName = location.pathname.replace(/\/$/, '').split('/').pop().replace(/\.html$/, '')
   const viewedId = Object.keys(GA_PRODUCT).find(id => PRODUCT_PAGE_BY_ID[id] === pageName + '.html')
-  if (viewedId) whenPricesSettled(() => track('view_item', [{ id: viewedId, price: priceOf(FLAT_PRICE_KEY[viewedId] || viewedId), quantity: 1 }]))
+  const usdPrice = id => id === 'classic-stack'
+    ? P_.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 }, P_.USD, 'USD').total
+    : P_.USD[FLAT_PRICE_KEY[id] || id]
+  if (viewedId) track('view_item', [{ id: viewedId, price: usdPrice(viewedId), quantity: 1 }], 'USD')
+  // Build Your System is one item of its own. It has no price until the shopper picks pods, so none is sent.
+  if (pageName === 'build-your-system') {
+    try { global.gtag('event', 'view_item', { currency: 'USD', items: [{ item_id: 'build-your-system', item_name: 'Build Your System', quantity: 1 }] }) } catch (_) {}
+  }
   // Shopify PRODUCT_VIEW: the three pod pages and the Full Stack page.
   const SHOPIFY_VIEWS = ['pill-pod', 'hybrid-pod', 'powder-pod', 'classic-stack']
   if (SHOPIFY_VIEWS.includes(viewedId)) whenPricesSettled(() => shopifyEvent('product_view', [{ id: viewedId, price: priceOf(viewedId), quantity: 1 }]))
