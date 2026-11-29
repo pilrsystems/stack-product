@@ -119,7 +119,7 @@
       if (!wanted().length && !PilrCart.get().items.length) { msg.textContent = 'Choose a pod first'; return }
       btn.disabled = true
       msg.textContent = text
-      var error = await PilrCart.applyPromo(CODE)
+      var error = await PilrCart.applyPromo(CODE, missing(wanted()))
       if (!error) addMissing(wanted())
       sync()
       if (error) msg.textContent = error

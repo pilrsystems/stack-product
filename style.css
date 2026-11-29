@@ -7958,6 +7958,9 @@ body .sys-panel-body .preorder-perks { margin: 26px 0 36px; }
 /* Promo code: applied chip, discount line, and error message in the cart drawer */
 .cart-drawer-promo-applied { display: flex; justify-content: flex-start; padding: 0.7rem 0 0.35rem; }
 .cart-drawer-promo-applied span { background: #E4EDE2; color: #4A6B4F; border-radius: 6px; padding: .6em .95em; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 0.75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2; }   /* same green pill as the product pages */
+.cart-drawer-promo-applied { align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cart-drawer-promo-applied span.is-off { background: #F3E6E6; color: #9a5a5a; }
+.cart-drawer-promo-applied button { background: none; border: 0; padding: 0; font: inherit; font-size: 0.72rem; color: #7a8a94; text-decoration: underline; cursor: pointer; }
 .cart-drawer-discount { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; color: #5e6e7a; padding: 0.35rem 0 0; }
 .cart-drawer-promo-msg { margin: 0.4rem 0 0; font-size: 0.72rem; color: #9a5a5a; min-height: 0; }
 .cart-drawer-promo-msg:empty { display: none; }

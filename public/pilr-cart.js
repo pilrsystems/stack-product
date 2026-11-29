@@ -164,9 +164,11 @@
       const country = global.PilrCurrency ? global.PilrCurrency.country() : ''
       const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: config.attributes, country: /^[A-Z]{2}$/.test(country) ? country : '' })
       const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
-      if (refused) { reset(); setPromo(null); alert('That promo code can no longer be used. It has been removed from your cart.'); return true }
+      if (refused) { reset(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return true }
       const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
-      if (!check.complete || check.shopify > check.expected + 0.001) { console.warn('native checkout skipped', check); return false }
+      // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
+      const comparable = !promo || isHouseCode(promo.code)
+      if (!check.complete || (comparable && check.shopify > check.expected + 0.001)) { console.warn('native checkout skipped', check); return false }
       trackClarityCheckout()
       global.location.href = made.cart.checkoutUrl
       return true
@@ -182,7 +184,12 @@
     if (btn) { btn.dataset.checkoutLabel = label; btn.disabled = true; btn.textContent = 'One moment…' }
     const reset = () => { if (btn) { btn.disabled = false; btn.textContent = label } }
     const config = await getCheckoutConfig()
-    if (config.mode === 'storefront' && await nativeCheckout(config, reset)) return
+    if (config.mode === 'storefront') {
+      if (await nativeCheckout(config, reset)) return
+      // The draft-order checkout only knows FIRST1000: never send someone there without the code they applied.
+      const p = getPromo()
+      if (p && !isHouseCode(p.code)) { reset(); alert('We could not open checkout with your code. Please try again in a moment.'); return }
+    }
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST',
@@ -252,34 +259,111 @@
     return money2(getCart().items.reduce((sum, i) => sum + i.price * i.quantity, 0))
   }
 
-  // Promo code applied in the cart (checked by /api/promo, applied again by /api/checkout). Kept in the
-  // browser so it survives page changes. The checkout re-checks it, so editing this cannot give a discount.
+  // Promo code applied in the cart. With Shopify's checkout, ANY Shopify discount code works: the cart is sent to
+  // Shopify with the code, and Shopify's answer (does it apply, and what does the cart then cost) is what we show.
+  // Shopify applies the code again at checkout. In the draft-order (rollback) mode only FIRST1000 works, checked by
+  // /api/promo as before. The code is kept in the browser so it survives page changes: { code, shopify?, percent? }
   const PROMO_KEY = 'pilr-promo'
+  const HOUSE_CODE = 'FIRST1000'   // the site's own offer: its percentage is known, so it can be shown at once
+  const HOUSE_PERCENT = 20
+  const isHouseCode = code => String(code || '').toUpperCase() === HOUSE_CODE
   function getPromo() {
     try { return JSON.parse(localStorage.getItem(PROMO_KEY)) || null } catch (_) { return null }
   }
   function setPromo(p) {
     try { if (p) localStorage.setItem(PROMO_KEY, JSON.stringify(p)); else localStorage.removeItem(PROMO_KEY) } catch (_) {}
+    if (!p) quote = null
     global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
   }
-  // Dollar amount the promo takes off the whole order (0 when no code is applied).
+
+  let quote = null          // Shopify's last answer: { key, applicable, total, currency }
+  let quoting = ''          // the key being asked about right now
+  let quoteFailed = ''      // the key Shopify could not be asked about
+  const countryCode = () => {
+    const c = global.PilrCurrency ? global.PilrCurrency.country() : ''
+    return /^[A-Z]{2}$/.test(c) ? c : ''
+  }
+  const quoteKey = (code, items) => JSON.stringify([code.toUpperCase(), countryCode(), currencyCode(), items.map(i => i.id + ':' + i.quantity).sort()])
+
+  // A throwaway Shopify cart with these items and this code. Nothing is ordered and no code use is counted.
+  async function askShopify(code, items) {
+    const S = global.PilrStorefront
+    const variants = S.variantsFor(global.location.hostname)
+    const made = await S.createCart({ items, variants, code, country: countryCode() })
+    const found = made.cart.discountCodes.find(d => d.code.toUpperCase() === code.toUpperCase())
+    const check = S.compare(made.cart, made.input, variants)
+    return { key: quoteKey(code, items), applicable: !!(found && found.applicable), total: check.shopify, currency: check.currency }
+  }
+
+  // Asks again whenever the cart, country or code has changed since Shopify's last answer.
+  function refreshQuote() {
+    const p = getPromo()
+    const items = getCart().items
+    if (!p || !p.shopify || !items.length) return
+    const key = quoteKey(p.code, items)
+    if ((quote && quote.key === key) || quoting === key || quoteFailed === key) return
+    quoting = key
+    askShopify(p.code, items).then(q => { if (quoting === key) { quote = q; quoteFailed = '' } })
+      .catch(() => { if (quoting === key) quoteFailed = key })
+      .then(() => {
+        if (quoting !== key) return
+        quoting = ''
+        global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
+      })
+  }
+  global.addEventListener('pilr:cart-updated', refreshQuote)
+  global.addEventListener('DOMContentLoaded', refreshQuote)
+
+  // 'applied' | 'checking' | 'not-applicable' | 'unknown' (Shopify could not be reached)
+  function getPromoState() {
+    const p = getPromo()
+    if (!p) return null
+    if (!p.shopify) return 'applied'
+    const key = quoteKey(p.code, getCart().items)
+    if (quote && quote.key === key) return quote.applicable ? 'applied' : 'not-applicable'
+    return quoteFailed === key ? 'unknown' : 'checking'
+  }
+  // Amount the promo takes off what the site shows (0 when no code is applied).
   function getPromoDiscount() {
     const p = getPromo()
-    return p ? P_.codeDiscount(getCartTotal(), p.percent, currencyCode()) : 0
+    if (!p) return 0
+    const state = getPromoState()
+    if (state === 'not-applicable') return 0
+    if (p.shopify && state === 'applied' && quote.currency === currencyCode()) return Math.max(0, money2(getCartTotal() - quote.total))
+    // FIRST1000 while Shopify is answering, and the draft-order mode: the known percentage.
+    return p.percent ? P_.codeDiscount(getCartTotal(), p.percent, currencyCode()) : 0
   }
   let promoMessage = ''
   function dropPromo() {
     promoMessage = ''
+    quote = null
     try { localStorage.removeItem(PROMO_KEY) } catch (_) {}
   }
-  async function applyPromoCode(code) {
+  // extra: [{ product, quantity }] about to be added (a button that applies a code and adds pods in one click).
+  async function applyPromoCode(code, extra) {
     code = String(code || '').trim()
     if (!code) { promoMessage = 'Enter a code.'; return }
     try {
-      const res = await fetch('/api/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
-      const data = await res.json()
-      if (res.ok && data && data.valid) { promoMessage = ''; setPromo({ code: data.code, percent: data.percent }); return }
-      promoMessage = (data && data.message) || 'That code is not valid.'
+      const config = await getCheckoutConfig()
+      if (config.mode === 'storefront') {
+        const items = getCart().items.map(i => ({ id: i.id, quantity: i.quantity }))
+        expandList(extra || []).forEach(w => items.push({ id: w.product.id, quantity: w.quantity }))
+        if (!items.length) { promoMessage = 'Add an item first, then apply your code.'; return }
+        const answer = await askShopify(code, items)
+        if (answer.applicable) {
+          promoMessage = ''
+          quote = answer
+          quoteFailed = ''
+          setPromo({ code: code.toUpperCase(), shopify: true, ...(isHouseCode(code) ? { percent: HOUSE_PERCENT } : {}) })
+          return
+        }
+        promoMessage = 'That code is not valid for this cart.'
+      } else {
+        const res = await fetch('/api/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+        const data = await res.json()
+        if (res.ok && data && data.valid) { promoMessage = ''; setPromo({ code: data.code, percent: data.percent }); return }
+        promoMessage = (data && data.message) || 'That code is not valid.'
+      }
     } catch (_) {
       promoMessage = 'Could not check that code. Please try again.'
     }
@@ -741,8 +825,17 @@
     body.innerHTML = html
 
     const promo = getPromo()
+    const state = getPromoState()
+    const safeCode = promo ? String(promo.code).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';') : ''
+    const pill = !promo ? ''
+      : state === 'not-applicable' ? safeCode + ' does not apply to this cart'
+      : state === 'unknown' ? safeCode + ' will be checked at checkout'
+      : isHouseCode(promo.code) ? 'Extra ' + HOUSE_PERCENT + '% off unlocked'
+      : state === 'checking' ? 'Checking ' + safeCode + '…'
+      : safeCode + ' applied'
     const promoHtml = promo
-      ? '<div class="cart-drawer-promo-applied"><span>Extra ' + promo.percent + '% off unlocked</span></div>'
+      ? '<div class="cart-drawer-promo-applied"><span' + (state === 'not-applicable' ? ' class="is-off"' : '') + '>' + pill + '</span>' +
+          '<button type="button" id="cart-drawer-promo-remove">Remove</button></div>'
       : '<div class="cart-drawer-promo' + (promoOpen ? ' open' : '') + '" id="cart-drawer-promo">' +
           '<div class="cart-drawer-promo-head">' +
             '<button type="button" class="cart-drawer-promo-toggle" id="cart-drawer-promo-toggle">' +
@@ -764,7 +857,7 @@
     const promoDiscount = getPromoDiscount()
     footer.innerHTML =
       promoHtml +
-      (promoDiscount ? '<div class="cart-drawer-discount"><span>Promo (' + promo.code + ')</span><span>&minus;' + formatMoney(promoDiscount) + '</span></div>' : '') +
+      (promoDiscount ? '<div class="cart-drawer-discount"><span>Promo (' + safeCode + ')</span><span>&minus;' + formatMoney(promoDiscount) + '</span></div>' : '') +
       '<div class="cart-drawer-subtotal">' +
         '<span>Total</span>' +
         '<span>' + formatMoney(getCartTotal() - promoDiscount) + '</span>' +
@@ -779,6 +872,8 @@
       promoApply.addEventListener('click', go)
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go() } })
     }
+    const remove = document.getElementById('cart-drawer-promo-remove')
+    if (remove) remove.addEventListener('click', () => { promoMessage = ''; setPromo(null); renderDrawer() })
     const offerBtn = document.getElementById('cart-drawer-offer-btn')
     if (offerBtn) offerBtn.addEventListener('click', async () => { offerBtn.disabled = true; await applyPromoCode('FIRST1000'); renderDrawer() })
     document.getElementById('cart-drawer-checkout-btn').addEventListener('click', () => {
@@ -821,7 +916,7 @@
     getPromo,
     getPromoDiscount,
     // Applies a code from a page button; resolves to '' on success, otherwise the message to show.
-    applyPromo: async code => { await applyPromoCode(code); return promoMessage },
+    applyPromo: async (code, extra) => { await applyPromoCode(code, extra); return promoMessage },
     openDrawer,
     closeDrawer,
   }
