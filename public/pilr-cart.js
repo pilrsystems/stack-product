@@ -128,8 +128,10 @@
   global.addEventListener('pageshow', resetCheckoutButtons)
 
   // ── GA4 ───────────────────────────────────────────────────────────────────
-  // The site sends view_item, add_to_cart and view_cart (the gtag tag is on every page). It must NOT send
-  // begin_checkout or purchase: Shopify's Google & YouTube app sends those from checkout, to the same property.
+  // The site sends view_item, add_to_cart and view_cart (the gtag tag is on every page). Shopify's Google & YouTube
+  // app sends begin_checkout and purchase from checkout, to the same property, so the site must never send purchase.
+  // One exception: the app sends no begin_checkout on the draft-order (fallback) checkout, so the site sends it
+  // there, and only there.
   // item_id is built exactly as that app builds it: shopify_<target country>_<product id>_<variant id>.
   // 'ZZ' is the target_country in the app's pixel settings (see webPixelsConfigList on checkout.pilrsystems.com);
   // if the app's Merchant Center country changes, change it here too. item_name is the Shopify product title.
@@ -160,7 +162,7 @@
     }).filter(Boolean))
   }
   // Never lets analytics break the cart.
-  function track(name, lines, currency) {
+  function track(name, lines, currency, total) {
     try {
       if (typeof global.gtag !== 'function') return
       const items = lines.filter(l => GA_PRODUCT[l.id]).map(l => {
@@ -168,7 +170,7 @@
         return { item_id: ['shopify', GA_COUNTRY, product, variant].join('_'), item_name: title, price: l.price, quantity: l.quantity }
       })
       if (!items.length) return
-      const value = money2(items.reduce((sum, i) => sum + i.price * i.quantity, 0))
+      const value = total != null ? total : money2(items.reduce((sum, i) => sum + i.price * i.quantity, 0))
       global.gtag('event', name, { currency: currency || currencyCode(), value, items })
     } catch (_) {}
   }
@@ -177,6 +179,9 @@
     track('add_to_cart', cart.items.filter(i => added[i.id]).map(i => ({ id: i.id, price: i.price, quantity: added[i.id] })))
   }
   const trackViewCart = () => track('view_cart', getCart().items)
+  // Draft-order checkout only. value is after the promo code, like the app's begin_checkout. GA sends it as the page
+  // closes for the redirect.
+  const trackDraftCheckout = () => track('begin_checkout', getCart().items, null, money2(getCartTotal() - getPromoDiscount()))
 
   // Clarity events, sent only when there is a checkout to redirect to. Clarity queues the calls and nothing is
   // awaited, so a missing, blocked or broken Clarity never holds up the redirect.
@@ -245,6 +250,7 @@
       if (res.status === 503 || res.status === 404) { reset(); alert(CHECKOUT_SOON_MESSAGE); return }
       const data = await res.json()
       if (res.ok && data && data.url) {
+        trackDraftCheckout()
         trackClarityCheckout(data.draftOrderId)
         global.location.href = data.url
         return
