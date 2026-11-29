@@ -780,9 +780,10 @@
     else if (step > 0) addToCart({ ...EXTRA_PRODUCT[kind], price: priceOf(kind) }, 1)
   }
   // The same price line as a pod: what it costs, with the full price struck through when part of it is free.
-  function extraPriceHtml(row, strikeClass) {
+  // gap: what the page's own pod rows put between the two prices (nothing in the drawer, a space on the cart page).
+  function extraPriceHtml(row, strikeClass, gap) {
     return formatMoney(row.total) +
-      (row.listTotal != null ? ' <span class="' + strikeClass + '">' + formatMoney(row.listTotal) + '</span>' : '')
+      (row.listTotal != null ? (gap || '') + '<span class="' + strikeClass + '">' + formatMoney(row.listTotal) + '</span>' : '')
   }
 
   // A lid or scooper row: the same as a pod row; "-" is off once only the free units are left.
