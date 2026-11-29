@@ -557,7 +557,11 @@
       const qtyBtn = e.target.closest('.cart-drawer-qty-btn')
       const offerAddBtn = e.target.closest('.cart-drawer-offer-add')
       const offerArrow = e.target.closest('.cart-drawer-offers-arrow')
-      if (qtyBtn) {
+      const addonBtn = e.target.closest('.cart-addon-btn')
+      if (addonBtn) {
+        addAddon(addonBtn.dataset.addon)
+        renderDrawer()
+      } else if (qtyBtn) {
         const key = qtyBtn.dataset.key
         const current = getCart().items.find(i => i.id === key)
         const qty = current ? current.quantity : 0
@@ -568,7 +572,7 @@
         const offer = OFFER_PRODUCTS.find(p => p.id === id)
         if (offer) {
           // List price only — addToCart reprices it against the cart's new combined pod count.
-          addToCart({ id: offer.id, title: offer.title, price: priceOf(FLAT_PRICE_KEY[id] || id), image: offer.image }, 1)
+          addToCart({ id: offer.id, title: offer.title, price: priceOf(id), image: offer.image }, 1)
           renderDrawer()
         }
       } else if (offerArrow) {
@@ -742,6 +746,34 @@
     })
   }
 
+  // ── Paid add-ons under the free gifts ────────────────────────────────────
+  // They add the real, paid Single Lid / Travel Scooper as ordinary cart lines. Neither is a pod, so they never
+  // count toward the pod tier or the free gifts.
+  const ADDON_PRODUCT = {
+    lid:     { id: 'single-lid',     title: 'Single Lid',     image: 'images/lifestyle_section/Single Lid Card.webp' },
+    scooper: { id: 'travel-scooper', title: 'Travel Scooper', image: 'images/lifestyle_section/Scooper.png' },
+  }
+  // The buttons for this cart, in order: [{ kind, label }]. The lid button needs a free lid above it; the scooper
+  // button is always offered, worded by whether a free scooper is already there.
+  function getAddons(items) {
+    const list = items || getCart().items
+    if (!list.length) return []
+    const earned = P_.gifts(podQty(list))
+    const out = []
+    const add = (kind, text) => out.push({ kind, label: '+ ' + text + ' \u2014 ' + formatMoney(priceOf(kind)) })
+    if (earned.lid) add('lid', 'Add extra lid')
+    add('scooper', earned.scooper ? 'Add another scooper' : 'Add a travel scooper')
+    return out
+  }
+  function addonButtonHtml(addon) {
+    return '<div class="cart-addon"><button type="button" class="cart-addon-btn" data-addon="' + addon.kind + '">' + addon.label + '</button></div>'
+  }
+  // priceOf takes 'lid' / 'scooper', the same keys as the gifts.
+  function addAddon(kind) {
+    const p = ADDON_PRODUCT[kind]
+    if (p) addToCart({ ...p, price: priceOf(kind) }, 1)
+  }
+
   // A free line: display only, so it has a quantity and no buttons.
   function drawerGiftRowHtml(gift) {
     return drawerRowHtml({
@@ -756,20 +788,16 @@
   }
 
   // ── "Exclusive offers" upsell carousel ───────────────────────────────────
-  // The single pods, scooper, and lid — same products sold everywhere else,
-  // just surfaced here so someone can round out their order without leaving
-  // the drawer. Carries no state of its own; offerPrice() below always
-  // reflects whatever's actually in the cart right now.
+  // The three single pods, surfaced here so someone can round out their order without leaving the drawer (the
+  // scooper and lid are offered by the add-on buttons under the free gifts). Carries no state of its own;
+  // offerPrice() below always reflects whatever's actually in the cart right now.
   const OFFER_PRODUCTS = [
-    { id: 'pill-pod',       title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero.png' },
-    { id: 'hybrid-pod',     title: 'Large Pill Pod',    image: 'images/lifestyle_section/Hybrid Pod.png' },
-    { id: 'powder-pod',     title: 'Powder Pod',      image: 'images/lifestyle_section/Powder Pod Render.png' },
-    { id: 'travel-scooper', title: 'Travel Scooper',  image: 'images/lifestyle_section/Scooper.png' },
-    { id: 'single-lid',     title: 'Single Lid',      image: 'images/lifestyle_section/Single Lid Card.webp' },
+    { id: 'pill-pod',   title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero.png' },
+    { id: 'hybrid-pod', title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.png' },
+    { id: 'powder-pod', title: 'Powder Pod',     image: 'images/lifestyle_section/Powder Pod Render.png' },
   ]
   // A single pod's offer price is what adding ONE MORE would actually cost right now.
   function offerPrice(id) {
-    if (FLAT_PRICE_KEY[id]) return priceOf(FLAT_PRICE_KEY[id])
     const qty = podQty(getCart().items)
     qty[id] = (qty[id] || 0) + 1
     return podPricing(qty).lines[id].unit
@@ -779,8 +807,8 @@
   // bundle discount applies (i.e. the cart already has pods in it).
   function offerPriceHtml(id) {
     const price = offerPrice(id)
-    const base = FLAT_PRICE_KEY[id] ? null : priceOf(id)
-    if (base != null && price < base) {
+    const base = priceOf(id)
+    if (price < base) {
       return formatMoney(price) + '<span class="cart-item-price-strike">' + formatMoney(base) + '</span>'
     }
     return formatMoney(price)
@@ -870,7 +898,14 @@
     if (shipping) shipping.innerHTML = shippingBarHtml()
 
     const yourItemsHtml = cart.items.map(drawerItemRowHtml).join('')
-    const freeGiftsHtml = getGifts(cart.items).map(drawerGiftRowHtml).join('')
+    const addons = getAddons(cart.items)
+    const gifts = getGifts(cart.items)
+    const freeGiftsHtml = gifts.map(g => {
+      const addon = addons.find(a => ADDON_PRODUCT[a.kind].id + '-free' === g.id)
+      return drawerGiftRowHtml(g) + (addon ? addonButtonHtml(addon) : '')
+    }).join('')
+    // A button with no free row above it (no Powder Pod, so no free scooper).
+    const looseAddonsHtml = addons.filter(a => !gifts.some(g => g.id === ADDON_PRODUCT[a.kind].id + '-free')).map(addonButtonHtml).join('')
 
     let html = ''
     if (yourItemsHtml) {
@@ -879,7 +914,7 @@
     if (freeGiftsHtml) {
       html += '<div class="cart-drawer-section-label cart-drawer-section-label--pill">Free gifts included with pre-order</div>' + freeGiftsHtml
     }
-    html += offersHtml()
+    html += looseAddonsHtml + offersHtml()
     body.innerHTML = html
 
     const promo = getPromo()
@@ -968,6 +1003,9 @@
     total: getCartTotal,
     clear: clearCart,
     gifts: getGifts,
+    addons: getAddons,
+    addonButtonHtml,
+    addAddon,
     expand: expandList,
     startCheckout,
     formatMoney,

@@ -8310,3 +8310,14 @@ body .pg-arrow:hover, body .pg-arrow:active, body .pg-arrow:focus { background: 
 @media (max-width: 359px) {
   .preorder-bar { padding: 0 0.5rem; letter-spacing: 0.05em; }
 }
+
+/* Cart (drawer and page): paid add-on buttons under the free gifts, lined up with the text beside the picture */
+.cart-addon { padding: 0.65rem 0; border-bottom: 1px solid rgba(66,85,99,0.1); }
+.cart-addon-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0.45rem 0.9rem; background: none; border: 1px solid rgba(66,85,99,0.3); border-radius: var(--radius); color: #46545e; cursor: pointer; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 0.78rem; font-weight: 600; transition: background 0.15s, border-color 0.15s; }
+.cart-addon-btn:hover { background: rgba(66,85,99,0.06); border-color: rgba(66,85,99,0.5); }
+.cart-drawer-body .cart-addon { padding-left: calc(72px + 1rem); }
+.cart-items .cart-addon { padding-left: calc(88px + 1.25rem); }
+/* the gift row and its button read as one block; no line above the offers block */
+.cart-drawer-body .cart-drawer-item:has(+ .cart-addon) { border-bottom: none; padding-bottom: 0.25rem; }
+.cart-items .cart-item--gift:has(+ .cart-addon) { border-bottom: none; padding-bottom: 0.25rem; }
+.cart-drawer-body .cart-addon:has(+ .cart-drawer-offers) { border-bottom: none; }
