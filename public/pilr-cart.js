@@ -131,6 +131,10 @@
   function track(name, params) {
     try { if (typeof global.gtag === 'function') global.gtag('event', name, params) } catch (_) {}
   }
+  // Meta pixel AddToCart (pilr-meta.js). Never lets the pixel break the cart.
+  function metaAdded(list) {
+    try { if (global.pilrMeta) global.pilrMeta.cartAdded(list) } catch (_) {}
+  }
   function gaItem(i, qty) {
     return { item_id: i.id, item_name: i.title, price: i.price, quantity: qty != null ? qty : i.quantity }
   }
@@ -228,6 +232,7 @@
     repriceStackingPods(cart)
     saveCart(cart)
     track('add_to_cart', { currency: 'USD', value: (product.price || 0) * quantity, items: [gaItem(product, quantity)] })
+    metaAdded(expandList([{ product, quantity }]))
     try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
     try { global.dispatchEvent(new CustomEvent('pilr:added-to-cart', { detail: { product, quantity } })) } catch (_) {}
     return cart
@@ -235,14 +240,16 @@
 
   function updateQuantity(id, quantity) {
     const cart = getCart()
+    let more = 0   // units added with the cart's "+" button
     if (quantity <= 0) {
       cart.items = cart.items.filter(i => i.id !== id)
     } else {
       const item = cart.items.find(i => i.id === id)
-      if (item) item.quantity = quantity
+      if (item) { more = quantity - item.quantity; item.quantity = quantity }
     }
     repriceStackingPods(cart)
     saveCart(cart)
+    if (more > 0) metaAdded([{ product: { id }, quantity: more }])
     return cart
   }
 
