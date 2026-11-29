@@ -84,6 +84,7 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
   }
 
   global.pilrMeta = { track: track, cartAdded: cartAdded }
+  global.fbq('set', 'autoConfig', false, PIXEL_ID)   // no automatic button-click or page-metadata events: only ours
   global.fbq('init', PIXEL_ID)
   track('PageView')
   // The product scripts come at the end of the page, so wait for them.
