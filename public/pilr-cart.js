@@ -127,13 +127,41 @@
   }
   global.addEventListener('pageshow', resetCheckoutButtons)
 
-  // GA4 events (the gtag tag is already on every page). Never lets analytics break the cart.
-  function track(name, params) {
-    try { if (typeof global.gtag === 'function') global.gtag('event', name, params) } catch (_) {}
+  // ── GA4 ───────────────────────────────────────────────────────────────────
+  // The site sends view_item, add_to_cart and view_cart (the gtag tag is on every page). It must NOT send
+  // begin_checkout or purchase: Shopify's Google & YouTube app sends those from checkout, to the same property.
+  // item_id is built exactly as that app builds it: shopify_<target country>_<product id>_<variant id>.
+  // 'ZZ' is the target_country in the app's pixel settings (see webPixelsConfigList on checkout.pilrsystems.com);
+  // if the app's Merchant Center country changes, change it here too. item_name is the Shopify product title.
+  // The live product ids are used on previews as well.
+  const GA_COUNTRY = 'ZZ'
+  const GA_PRODUCT = {
+    'pill-pod':       ['10454927868129', '51750564724961', 'Small Pill Pod'],
+    'hybrid-pod':     ['10454921150689', '51750542541025', 'Large Pill Pod'],
+    'powder-pod':     ['10454912467169', '51750522618081', 'Powder Pod'],
+    'travel-scooper': ['10454938910945', '51750588547297', 'Travel Scooper'],
+    'single-lid':     ['10454944743649', '51750601097441', 'Single Lid'],
+    // Viewed only: the cart and checkout hold the Full Stack as its three pods.
+    'classic-stack':  ['10455100621025', '51750876315873', 'Full Stack'],
   }
-  function gaItem(i, qty) {
-    return { item_id: i.id, item_name: i.title, price: i.price, quantity: qty != null ? qty : i.quantity }
+  // Never lets analytics break the cart.
+  function track(name, lines) {
+    try {
+      if (typeof global.gtag !== 'function') return
+      const items = lines.filter(l => GA_PRODUCT[l.id]).map(l => {
+        const [product, variant, title] = GA_PRODUCT[l.id]
+        return { item_id: ['shopify', GA_COUNTRY, product, variant].join('_'), item_name: title, price: l.price, quantity: l.quantity }
+      })
+      if (!items.length) return
+      const value = money2(items.reduce((sum, i) => sum + i.price * i.quantity, 0))
+      global.gtag('event', name, { currency: currencyCode(), value, items })
+    } catch (_) {}
   }
+  // added: { id: quantity }. Prices are what the cart now shows for one unit (the pod tier discount included).
+  function trackAdded(cart, added) {
+    track('add_to_cart', cart.items.filter(i => added[i.id]).map(i => ({ id: i.id, price: i.price, quantity: added[i.id] })))
+  }
+  const trackViewCart = () => track('view_cart', getCart().items)
 
   // Clarity events, sent only when there is a checkout to redirect to. Clarity queues the calls and nothing is
   // awaited, so a missing, blocked or broken Clarity never holds up the redirect.
@@ -179,7 +207,6 @@
   }
 
   async function startCheckout(btn) {
-    track('begin_checkout', { currency: global.PilrCurrency ? global.PilrCurrency.get() : 'USD', value: getCartTotal(), items: getCart().items.map(i => gaItem(i)) })
     const label = btn ? (btn.dataset.checkoutLabel || btn.textContent) : ''
     if (btn) { btn.dataset.checkoutLabel = label; btn.disabled = true; btn.textContent = 'One moment…' }
     const reset = () => { if (btn) { btn.disabled = false; btn.textContent = label } }
@@ -218,31 +245,42 @@
   //   { id, title, price, image, variantId? }
   // variantId is unused locally but will be needed for Shopify.
   function addToCart(product, quantity) {
-    quantity = quantity || 1
+    return addMany([{ product, quantity }])
+  }
+  // Several products from one click ([{ product, quantity }]): one GA4 add_to_cart for all of them.
+  function addMany(list) {
+    const wanted = list.map(w => ({ product: w.product, quantity: w.quantity || 1 }))
     const cart = getCart()
-    expandList([{ product, quantity }]).forEach(w => {
+    const added = {}
+    if (!wanted.length) return cart
+    expandList(wanted).forEach(w => {
       const existing = cart.items.find(i => i.id === w.product.id)
       if (existing) existing.quantity += w.quantity
       else cart.items.push({ ...w.product, quantity: w.quantity })
+      added[w.product.id] = w.quantity
     })
     repriceStackingPods(cart)
     saveCart(cart)
-    track('add_to_cart', { currency: 'USD', value: (product.price || 0) * quantity, items: [gaItem(product, quantity)] })
-    try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
-    try { global.dispatchEvent(new CustomEvent('pilr:added-to-cart', { detail: { product, quantity } })) } catch (_) {}
+    trackAdded(cart, added)
+    wanted.forEach(detail => {
+      try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
+      try { global.dispatchEvent(new CustomEvent('pilr:added-to-cart', { detail })) } catch (_) {}
+    })
     return cart
   }
 
   function updateQuantity(id, quantity) {
     const cart = getCart()
+    let more = 0   // units added with the cart's "+" button
     if (quantity <= 0) {
       cart.items = cart.items.filter(i => i.id !== id)
     } else {
       const item = cart.items.find(i => i.id === id)
-      if (item) item.quantity = quantity
+      if (item) { more = quantity - item.quantity; item.quantity = quantity }
     }
     repriceStackingPods(cart)
     saveCart(cart)
+    if (more > 0) trackAdded(cart, { [id]: more })
     return cart
   }
 
@@ -528,8 +566,10 @@
   }
 
   function openDrawer() {
+    const wasOpen = isDrawerOpen()
     buildDrawer()
     renderDrawer()
+    if (!wasOpen) trackViewCart()
     const overlay = document.getElementById('cart-drawer-overlay')
     const drawer = document.getElementById(DRAWER_ID)
     // Locking body alone isn't enough — on pages where <body> has no scroll
@@ -902,6 +942,7 @@
   global.PilrCart = {
     get: getCart,
     add: addToCart,
+    addMany,
     updateQuantity,
     remove: removeFromCart,
     count: getCartCount,
@@ -929,6 +970,23 @@
   }
   global.addEventListener('pilr:currency-changed', onCurrencyChanged)
   global.addEventListener('pilr:currency-ready', onCurrencyChanged)
+
+  // Page-load GA4 events: view_item on a product page, view_cart on the full cart page. They wait for the
+  // shopper's currency and Shopify's local prices (4 seconds at most), so the numbers match what is on screen.
+  function whenPricesSettled(run) {
+    let done = false
+    const go = () => { if (!done) { done = true; run() } }
+    global.addEventListener('pilr:currency-ready', () => {
+      const c = global.PilrCurrency
+      if (!c || c.get() === 'USD' || c.state.prices[c.country()]) go()
+    })
+    global.addEventListener('pilr:currency-changed', e => { if (e.detail && e.detail.prices) go() })
+    setTimeout(go, 4000)
+  }
+  const pageName = location.pathname.replace(/\/$/, '').split('/').pop().replace(/\.html$/, '')
+  const viewedId = Object.keys(GA_PRODUCT).find(id => PRODUCT_PAGE_BY_ID[id] === pageName + '.html')
+  if (viewedId) whenPricesSettled(() => track('view_item', [{ id: viewedId, price: priceOf(FLAT_PRICE_KEY[viewedId] || viewedId), quantity: 1 }]))
+  if (pageName === 'cart') whenPricesSettled(trackViewCart)
   migrateCart()
   // A code left over from an earlier visit does not stay on an empty cart.
   if (!getCart().items.length && getPromo()) setPromo(null)

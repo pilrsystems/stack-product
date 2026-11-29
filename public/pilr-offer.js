@@ -33,7 +33,7 @@
     }
     function addMissing(list) {
       var rest = missing(list)
-      rest.forEach(function (w) { PilrCart.add(w.product, w.quantity) })
+      PilrCart.addMany(rest)
       return rest.length
     }
     var priceBox = null
