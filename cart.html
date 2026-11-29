@@ -463,7 +463,7 @@
 
   <script src="./pilr-pricing.js?v=20261128b"></script>
   <script src="./pilr-storefront.js?v=20261129e"></script>
-  <script src="./pilr-cart.js?v=20261129g"></script>
+  <script src="./pilr-cart.js?v=20261129h"></script>
   <script>
     // ── Nav dropdown ──────────────────────────────────────────────────
     const shopAllLi    = document.querySelector('.nav-has-dropdown')
@@ -560,19 +560,34 @@
       document.getElementById('cart-items').appendChild(el)
     }
 
-    // A free line: display only (no quantity buttons, no remove).
-    function renderGift(gift) {
+    // A lid or scooper row (free units plus bought ones): the same as a product row; "−" stops at the free units.
+    function renderExtra(row) {
       const el = document.createElement('div')
-      el.className = 'cart-item cart-item--gift'
-      el.dataset.key = gift.id
+      el.className = 'cart-item'
+      el.dataset.key = row.id
+      const href = PilrCart.getItemDisplay({ id: row.id, price: 0, quantity: 0 }).href
       el.innerHTML = `
-        <div class="cart-item-img"><img src="${gift.image}" alt="${gift.title}" /></div>
+        ${href ? `<a class="cart-item-img" href="${href}">` : '<div class="cart-item-img">'}
+          <img src="${row.image}" alt="${row.title}" />
+        ${href ? '</a>' : '</div>'}
         <div class="cart-item-details">
-          <p class="cart-item-name">${gift.title}&nbsp;×${gift.quantity}</p>
-          <p class="cart-item-price">${PilrCart.freeGiftPriceHtml(gift.listTotal)}</p>
+          <p class="cart-item-name">${href ? `<a class="cart-item-name-link" href="${href}">${row.title}</a>` : row.title}</p>
+          ${row.note ? `<p class="cart-item-variant">${row.note}</p>` : ''}
+          <p class="cart-item-price">${PilrCart.extraPriceHtml(row, 'cart-item-price-strike')}</p>
+        </div>
+        <div class="cart-item-actions">
+          <div class="cart-qty-ctrl">
+            <button class="cart-qty-btn" data-extra="-1" data-key="${row.id}" aria-label="Remove one ${row.title}"${row.quantity <= row.free ? ' disabled' : ''}>−</button>
+            <span class="cart-qty-val">${row.quantity}</span>
+            <button class="cart-qty-btn" data-extra="1" data-key="${row.id}" aria-label="Add one ${row.title}">+</button>
+          </div>
         </div>
       `
       document.getElementById('cart-items').appendChild(el)
+    }
+
+    function sectionLabel(text) {
+      document.getElementById('cart-items').insertAdjacentHTML('beforeend', `<p class="cart-section-label">${text}</p>`)
     }
 
     function updateSummary(total) {
@@ -592,22 +607,18 @@
       const cart = PilrCart.get()
       document.getElementById('cart-items').innerHTML = ''
       if (cart.items.length === 0) { showEmpty(); return }
-      cart.items.forEach(item => renderItem(item))
-      // Paid add-on buttons: under their free gift, or after the list when there is no free scooper.
-      const addons = PilrCart.addons()
-      const place = list => list.forEach(a => document.getElementById('cart-items').insertAdjacentHTML('beforeend', PilrCart.addonButtonHtml(a)))
-      const giftIdFor = { lid: 'single-lid-free', scooper: 'travel-scooper-free' }
-      const gifts = PilrCart.gifts()
-      gifts.forEach(gift => { renderGift(gift); place(addons.filter(a => giftIdFor[a.kind] === gift.id)) })
-      place(addons.filter(a => !gifts.some(g => g.id === giftIdFor[a.kind])))
+      const extras = PilrCart.extraRows()
+      cart.items.filter(item => !extras.merged.includes(item.id)).forEach(item => renderItem(item))
+      if (extras.gifts.length) { sectionLabel('Free gifts included with pre-order'); extras.gifts.forEach(renderExtra) }
+      if (extras.offer.length) { sectionLabel('Add to your order'); extras.offer.forEach(renderExtra) }
       updateSummary(PilrCart.total())
       showCart()
     }
 
     // Quantity + remove handlers (delegated)
     document.getElementById('cart-items').addEventListener('click', e => {
-      const addon = e.target.closest('.cart-addon-btn')
-      if (addon) { PilrCart.addAddon(addon.dataset.addon); return }   // the cart-updated event redraws
+      const extra = e.target.closest('[data-extra]')
+      if (extra) { PilrCart.stepExtra(extra.dataset.key, Number(extra.dataset.extra)); return }   // the cart-updated event redraws
       const btn = e.target.closest('[data-action], .cart-remove-btn')
       if (!btn) return
       const key = btn.dataset.key
