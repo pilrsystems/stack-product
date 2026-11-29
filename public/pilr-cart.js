@@ -148,6 +148,17 @@
   function metaAdded(list) {
     try { if (global.pilrMeta) global.pilrMeta.cartAdded(list) } catch (_) {}
   }
+  // Shopify analytics (src/shopify-analytics.js reads this queue; it may load after this script).
+  function shopifyEvent(type, lines) {
+    try { (global.pilrShopifyQueue = global.pilrShopifyQueue || []).push([type, lines, currencyCode()]) } catch (_) {}
+  }
+  // list: [{ product: { id }, quantity }], priced like the GA4 add_to_cart.
+  function shopifyAdded(cart, list) {
+    shopifyEvent('add_to_cart', list.map(w => {
+      const item = cart.items.find(i => i.id === w.product.id)
+      return item && { id: item.id, price: item.price, quantity: w.quantity }
+    }).filter(Boolean))
+  }
   // Never lets analytics break the cart.
   function track(name, lines) {
     try {
@@ -267,9 +278,9 @@
     saveCart(cart)
     trackAdded(cart, added)
     metaAdded(expandList(wanted))
-    wanted.forEach(detail => {
+    shopifyAdded(cart, expandList(wanted))
+    wanted.forEach(() => {
       try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
-      try { global.dispatchEvent(new CustomEvent('pilr:added-to-cart', { detail })) } catch (_) {}
     })
     return cart
   }
@@ -287,6 +298,7 @@
     saveCart(cart)
     if (more > 0) trackAdded(cart, { [id]: more })
     if (more > 0) metaAdded([{ product: { id }, quantity: more }])
+    if (more > 0) shopifyAdded(cart, [{ product: { id }, quantity: more }])
     return cart
   }
 
@@ -992,6 +1004,9 @@
   const pageName = location.pathname.replace(/\/$/, '').split('/').pop().replace(/\.html$/, '')
   const viewedId = Object.keys(GA_PRODUCT).find(id => PRODUCT_PAGE_BY_ID[id] === pageName + '.html')
   if (viewedId) whenPricesSettled(() => track('view_item', [{ id: viewedId, price: priceOf(FLAT_PRICE_KEY[viewedId] || viewedId), quantity: 1 }]))
+  // Shopify PRODUCT_VIEW: the three pod pages and the Full Stack page.
+  const SHOPIFY_VIEWS = ['pill-pod', 'hybrid-pod', 'powder-pod', 'classic-stack']
+  if (SHOPIFY_VIEWS.includes(viewedId)) whenPricesSettled(() => shopifyEvent('product_view', [{ id: viewedId, price: priceOf(viewedId), quantity: 1 }]))
   if (pageName === 'cart') whenPricesSettled(trackViewCart)
   migrateCart()
   // A code left over from an earlier visit does not stay on an empty cart.
