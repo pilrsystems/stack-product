@@ -8309,6 +8309,10 @@ body .pg-arrow:hover, body .pg-arrow:active, body .pg-arrow:focus { background: 
 /* Top bar, narrow phones: tighter lettering so each message fits on one line */
 @media (max-width: 359px) {
   .preorder-bar { padding: 0 0.5rem; letter-spacing: 0.05em; }
+  .preorder-bar .pob-msg--claim { font-size: 8.5px; }
+}
+@media (max-width: 420px) {
+  .preorder-bar .pob-msg--claim { letter-spacing: 0.04em; }
 }
 
 /* Cart: "-" on a gift row is off when only the free units are left */
