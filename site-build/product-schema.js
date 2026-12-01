@@ -55,6 +55,7 @@ export function productSchema(root, id) {
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
         merchantReturnDays: c.returns.days,
         returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/FreeReturn',
         merchantReturnLink: SITE + c.returns.url,
       },
     },
