@@ -5,7 +5,7 @@ export default {
   "small": {
     "tabLabel": "Small Pill Pod",
     "name": "Small Pill Pod",
-    "image": "images/lifestyle_section/Pill Pod.png",
+    "image": "images/lifestyle_section/Pill Pod.webp",
     "specs": { "compartments": "3", "internalVolume": "2.78 fl oz (82.2 mL)", "heightWidth": "1.34 × 2.56 in (3.4 × 6.5 cm)" },
     "featured": ["Advil", "Vitamin D3", "Iron", "Charcoal", "Seed"],
     "columns": ["Supplement", "Serving Size", "Pills per compartment"],
@@ -21,7 +21,7 @@ export default {
       { "name": "Super C + D3 & Zinc", "form": "1 tablet", "count": "8" },
       { "name": "Excedrin", "form": "1 caplet", "count": "18" },
       { "name": "Tylenol", "form": "1 caplet", "count": "15" },
-      { "name": "Airbone", "form": "2 tablets", "count": "8" },
+      { "name": "Airborne", "form": "2 tablets", "count": "8" },
       { "name": "Adult Multivitamin Gummy", "form": "2 gummies", "count": "6" },
       { "name": "Vitamin D3", "form": "1 softgel", "count": "39" },
       { "name": "Adult Calcium Gummy", "form": "2 gummies", "count": "3" },
@@ -49,9 +49,9 @@ export default {
   "big": {
     "tabLabel": "Large Pill Pod",
     "name": "Large Pill Pod",
-    "image": "images/lifestyle_section/Hybrid Pod.png",
+    "image": "images/lifestyle_section/Hybrid Pod.webp",
     "specs": { "compartments": "2", "internalVolume": "4.78 fl oz (141.3 mL)", "heightWidth": "2.01 × 2.56 in (5.1 × 6.5 cm)" },
-    "featured": ["Fish Oil", "Turmeric", "Seed", "Magnesium Glycinate", "Adult Multivitamin Gummy", "Airbone"],
+    "featured": ["Fish Oil", "Turmeric", "Seed", "Magnesium Glycinate", "Adult Multivitamin Gummy", "Airborne"],
     "columns": ["Supplement", "Serving Size", "Pills per compartment"],
     "supplements": [
       { "name": "Fish Oil", "form": "2 softgels", "count": "16" },
@@ -65,7 +65,7 @@ export default {
       { "name": "Super C + D3 & Zinc", "form": "1 tablet", "count": "21" },
       { "name": "Excedrin", "form": "1 caplet", "count": "55" },
       { "name": "Tylenol", "form": "1 caplet", "count": "44" },
-      { "name": "Airbone", "form": "2 tablets", "count": "24" },
+      { "name": "Airborne", "form": "2 tablets", "count": "24" },
       { "name": "Adult Multivitamin Gummy", "form": "2 gummies", "count": "16" },
       { "name": "Vitamin D3", "form": "1 softgel", "count": "—" },
       { "name": "Adult Calcium Gummy", "form": "2 gummies", "count": "8" },
@@ -88,7 +88,7 @@ export default {
   "powder": {
     "tabLabel": "Powder Pod",
     "name": "Powder Pod",
-    "image": "images/lifestyle_section/Powder Pod Render.png",
+    "image": "images/lifestyle_section/Powder Pod Render.webp",
     "specs": { "compartments": "1", "internalVolume": "6.11 fl oz (180.6 mL)", "heightWidth": "2.52 × 2.56 in (6.4 × 6.5 cm)" },
     "columns": ["Supplement", "Serving Size", "Servings per pod"],
     "supplements": [

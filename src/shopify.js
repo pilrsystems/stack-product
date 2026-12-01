@@ -122,8 +122,8 @@ function formatMoney({ amount, currencyCode }) {
 
 /* ── Cart drawer ──────────────────────────── */
 function injectCartDrawer() {
-  const privacyUrl = './privacy-policy.html';
-  const tosUrl     = './terms-of-service.html';
+  const privacyUrl = '/privacy-policy';
+  const tosUrl     = '/terms-of-service';
   const html = `
     <div id="cart-overlay" class="cart-overlay"></div>
     <aside id="cart-drawer" class="cart-drawer" aria-hidden="true">

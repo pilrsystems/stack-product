@@ -1,0 +1,44 @@
+{
+  "_note": "While published is false the guides exist only in local dev and branch previews, never on the live site.",
+  "published": true,
+  "liveBranch": "andrea-playground",
+  "articles": [
+    {
+      "slug": "travel-with-supplements-tsa-rules",
+      "title": "How to Travel With Supplements: TSA Rules for Pills and Powders",
+      "short": "TSA Rules for Supplements"
+    },
+    {
+      "slug": "creatine-protein-powder-on-a-plane",
+      "title": "Can You Bring Creatine or Protein Powder on a Plane?",
+      "short": "Creatine & Protein on Planes"
+    },
+    {
+      "slug": "pack-a-week-of-supplements",
+      "title": "How to Pack a Week of Supplements for a Trip",
+      "short": "Pack a Week of Supplements"
+    }
+  ],
+  "related": {
+    "small-pill-pod": [
+      "travel-with-supplements-tsa-rules",
+      "pack-a-week-of-supplements"
+    ],
+    "large-pill-pod": [
+      "travel-with-supplements-tsa-rules",
+      "pack-a-week-of-supplements"
+    ],
+    "powder-pod": [
+      "creatine-protein-powder-on-a-plane",
+      "travel-with-supplements-tsa-rules"
+    ],
+    "full-stack": [
+      "travel-with-supplements-tsa-rules",
+      "creatine-protein-powder-on-a-plane",
+      "pack-a-week-of-supplements"
+    ],
+    "travel-scooper": [
+      "creatine-protein-powder-on-a-plane"
+    ]
+  }
+}

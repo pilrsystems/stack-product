@@ -216,7 +216,7 @@
       if (code !== state.country) return
       state.currency = cur
       refreshBars()
-      document.documentElement.classList.toggle('cur-intl', cur !== 'USD')
+      document.documentElement.classList.toggle('cur-intl', state.country !== 'US')
       localizePage()
       global.dispatchEvent(new CustomEvent('pilr:currency-changed', { detail: { currency: cur, prices: true } }))
     }).catch(function () {})
@@ -228,7 +228,7 @@
     state.currency = curOf(code)
     if (fromUser) save(code)
     refreshBars()
-    document.documentElement.classList.toggle('cur-intl', state.currency !== 'USD')
+    document.documentElement.classList.toggle('cur-intl', state.country !== 'US')
     localizePage()
     fetchPrices(code)
     if (changed || fromUser) global.dispatchEvent(new CustomEvent('pilr:currency-changed', { detail: { currency: state.currency } }))

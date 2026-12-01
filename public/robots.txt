@@ -1,0 +1,2 @@
+# Cloudflare adds its managed rules (AI-training blocks) above this file.
+Sitemap: https://pilrsystems.com/sitemap.xml

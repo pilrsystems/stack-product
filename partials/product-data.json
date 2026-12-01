@@ -1,0 +1,144 @@
+{
+  "_notes": [
+    "One place for the product structured data (Google). vite.config.js turns this into the <script type=application/ld+json> block wherever a page has <!--@product-schema ID-->.",
+    "Star ratings: leave rating null until there are real reviews shown on the page. Then set e.g. \"rating\": {\"value\": 4.8, \"count\": 23} for that product.",
+    "shipping and returns must match shipping-information.html and returns-exchanges.html. Free shipping is for pre-orders: change it when pre-orders end.",
+    "Prices must match Shopify. The visible Details rows on the product pages are typed in the HTML: change both together."
+  ],
+  "common": {
+    "brand": "pilr",
+    "color": "Black",
+    "material": "Eastman Tritan TX1001 copolyester",
+    "finish": "Matte black, UV-coated",
+    "currency": "USD",
+    "availability": "PreOrder",
+    "shipping": {
+      "country": "US",
+      "rate": "0.00",
+      "description": "Free shipping on all US pre-orders. International orders ship to the countries available at checkout, with shipping costs calculated at checkout."
+    },
+    "returns": {
+      "country": "US",
+      "days": 30,
+      "url": "/returns-exchanges"
+    }
+  },
+  "products": {
+    "small-pill-pod": {
+      "name": "pilr Small Pill Pod",
+      "path": "/small-pill-pod",
+      "sku": "SMALL-PILL-POD",
+      "price": "24.00",
+      "description": "Compact 2.78 fl oz travel pill container for smaller pills and tablets. PCTG Eastman Tritan TX1001, BPA-free, food-safe, TSA-compliant, tight seal. Stacks with other pilr pods in any order.",
+      "image": "https://pilrsystems.com/images/lifestyle_section/Small%20Pill%20Pod%20Prod%20New%201.jpg",
+      "rating": null,
+      "pods": [
+        {
+          "name": "Small Pill Pod",
+          "heightIn": "1.34",
+          "widthIn": "2.56",
+          "heightCm": "3.4",
+          "widthCm": "6.5",
+          "compartments": "3",
+          "flOz": "2.78",
+          "mL": "82.2",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        }
+      ]
+    },
+    "large-pill-pod": {
+      "name": "pilr Large Pill Pod",
+      "path": "/large-pill-pod",
+      "sku": "LARGE-PILL-POD",
+      "price": "28.00",
+      "description": "4.78 fl oz travel organizer for larger pills, capsules and gummies. PCTG Eastman Tritan TX1001, BPA-free, food-safe, TSA-compliant, tight seal. Stacks with other pilr pods in any order.",
+      "image": "https://pilrsystems.com/images/lifestyle_section/Large%20Pill%20Pod%20Prod%20New%205.jpg",
+      "rating": null,
+      "pods": [
+        {
+          "name": "Large Pill Pod",
+          "heightIn": "2.01",
+          "widthIn": "2.56",
+          "heightCm": "5.1",
+          "widthCm": "6.5",
+          "compartments": "2",
+          "flOz": "4.78",
+          "mL": "141.3",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        }
+      ]
+    },
+    "powder-pod": {
+      "name": "pilr Powder Pod",
+      "path": "/powder-pod",
+      "sku": "POWDER-POD",
+      "price": "32.00",
+      "description": "6.11 fl oz travel container for any powder, including creatine, greens and protein. PCTG Eastman Tritan TX1001, BPA-free, food-safe, TSA-compliant, tight seal. Stacks with other pilr pods in any order.",
+      "image": "https://pilrsystems.com/images/lifestyle_section/Powder%20Pod%20Prod%20New%201.jpg",
+      "rating": null,
+      "pods": [
+        {
+          "name": "Powder Pod",
+          "heightIn": "2.52",
+          "widthIn": "2.56",
+          "heightCm": "6.4",
+          "widthCm": "6.5",
+          "compartments": "1",
+          "flOz": "6.11",
+          "mL": "180.6",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        }
+      ]
+    },
+    "full-stack": {
+      "name": "pilr Full Stack",
+      "path": "/full-stack",
+      "sku": "FULL-STACK",
+      "price": "68.00",
+      "description": "Travel set with one of each pilr pod: Small Pill Pod, Large Pill Pod and Powder Pod. PCTG Eastman Tritan TX1001, BPA-free, food-safe, TSA-compliant, tight seal. Pods stack in any order.",
+      "image": "https://pilrsystems.com/images/lifestyle_section/Classic%20Stack%20Prod%202.jpg",
+      "rating": null,
+      "pods": [
+        {
+          "name": "Small Pill Pod",
+          "heightIn": "1.34",
+          "widthIn": "2.56",
+          "heightCm": "3.4",
+          "widthCm": "6.5",
+          "compartments": "3",
+          "flOz": "2.78",
+          "mL": "82.2",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        },
+        {
+          "name": "Large Pill Pod",
+          "heightIn": "2.01",
+          "widthIn": "2.56",
+          "heightCm": "5.1",
+          "widthCm": "6.5",
+          "compartments": "2",
+          "flOz": "4.78",
+          "mL": "141.3",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        },
+        {
+          "name": "Powder Pod",
+          "heightIn": "2.52",
+          "widthIn": "2.56",
+          "heightCm": "6.4",
+          "widthCm": "6.5",
+          "compartments": "1",
+          "flOz": "6.11",
+          "mL": "180.6",
+          "depthIn": "2.56",
+          "depthCm": "6.5"
+        }
+      ]
+    }
+  }
+}

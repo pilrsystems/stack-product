@@ -4,20 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="format-detection" content="telephone=no" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>Size Guide — pilr</title>
+  <title>Supplement Size Guide: How Many Pills Fit | pilr</title>
+  <meta name="description" content="See how many pills, capsules, gummies or powder servings fit in each pilr pod, with tested supplement counts and the height and width of every pod." />
   <link rel="canonical" href="https://pilrsystems.com/size-guide" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="pilr" />
-  <meta property="og:title" content="Size Guide — PILR" />
-  <meta property="og:description" content="A modular travel system for all your pills and powders, no matter where life takes you." />
+  <meta property="og:url" content="https://pilrsystems.com/size-guide" />
+  <meta property="og:title" content="Supplement Size Guide: How Many Pills Fit | pilr" />
+  <meta property="og:description" content="See how many pills, capsules, gummies or powder servings fit in each pilr pod, with tested supplement counts and the height and width of every pod." />
   <meta property="og:image" content="https://pilrsystems.com/og-share.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Supplement Size Guide: How Many Pills Fit | pilr" />
+  <meta name="twitter:description" content="See how many pills, capsules, gummies or powder servings fit in each pilr pod, with tested supplement counts and the height and width of every pod." />
   <meta name="twitter:image" content="https://pilrsystems.com/og-share.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=optional" rel="stylesheet">
+  <link rel="preload" as="image" href="images/lifestyle_section/Powder Pod Card-r2.webp" media="(min-width: 601px)" fetchpriority="high" />
   <link rel="stylesheet" href="./style.css" />
   <!-- All of this page's own CSS lives here, scoped under .sg- class
        names so it can't leak into or collide with other pages. Every
@@ -83,6 +87,7 @@
       font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     }
     .sg-spec-row span:first-child { color: #3d4f5c; }
+    .sg-spec-row .sg-ml { color: inherit; }
     .sg-specs-progress { display: none; }
     .sg-spec-row span { white-space: nowrap; }   /* label and value always on one line */
     @media (max-width: 600px) { .sg-spec-row .sg-cm { display: none; } }   /* phone: just the inches, the centimetres in brackets take up room */
@@ -133,13 +138,21 @@
     .sg-3col.sg-table-head, .sg-3col .sg-row { grid-template-columns: 1.6fr 1fr 1fr; }
     /* Pill pods: Supplement | Serving size (stays where it was) | Pills per compartment | Servings (far right) */
     .sg-4col.sg-table-head, .sg-4col .sg-row { grid-template-columns: calc((100% - 2rem) * 1.6 / 3.6) 1fr 1fr 1fr; }
-    .sg-4col .sg-row-count, .sg-4col.sg-table-head span:nth-child(3) { text-align: center; }   /* the middle column sits midway between Serving size and Servings, numbers centred under the title */
+    .sg-table .sg-4col .sg-row-count, .sg-table .sg-4col.sg-table-head th:nth-child(3) { text-align: center; }   /* the middle column sits midway between Serving size and Servings, numbers centred under the title */
     /* "Serving size" is a longer word than "Servings", so the middle column is nudged a little right to make the gaps on either side of it look equal */
-    .sg-4col .sg-row-count, .sg-4col.sg-table-head span:nth-child(3) { padding-left: 1.7rem; }
+    .sg-table .sg-4col .sg-row-count, .sg-table .sg-4col.sg-table-head th:nth-child(3) { padding-left: 1.7rem; }
+    .sg-table { display: block; width: 100%; border-collapse: collapse; }
+    .sg-table thead, .sg-table tbody { display: block; }
+    :where(.sg-table th, .sg-table td) { display: block; padding: 0; margin: 0; text-align: left; font: inherit; }
+    .sg-caption { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .sg-pod-table[hidden], .sg-bucket-list[hidden] { display: none; }
+    .sg-intro { max-width: 640px; margin: 1.25rem auto 0; font-size: 0.95rem; line-height: 1.65; color: #7a8a94; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+    .sg-intro a { color: #5e6e7a; text-decoration: underline; text-underline-offset: 3px; }
+    @media (max-width: 600px) { .sg-intro { font-size: 0.88rem; } }
     .sg-row-servings { text-align: right; color: #5e6e7a; font-weight: 600; }
     .sg-row-name { color: #3d4f5c; }
     .sg-row-size { color: #7a8a94; }
-    .sg-row-count, .sg-table-head span:last-child { text-align: right; }
+    .sg-row-count, .sg-table-head th:last-child { text-align: right; }
     .sg-row-count { color: #7a8a94; font-weight: 500; }
     .sg-row[hidden] { display: none; }
 
@@ -202,16 +215,25 @@
       .sg-main { padding: 8rem 1.5rem var(--section-gap); }
       .sg-specs { grid-template-columns: 1fr; gap: 1.75rem; }
       .sg-table-head, .sg-row { grid-template-columns: 1.4fr 1fr 1fr; }
-      .sg-table-head:not(.sg-3col):not(.sg-4col) span:nth-child(3), .sg-row .sg-row-size { display: none; }
-      .sg-3col.sg-table-head, .sg-3col .sg-row { grid-template-columns: 1.4fr 1fr 1fr; }
+            .sg-3col.sg-table-head, .sg-3col .sg-row { grid-template-columns: 1.4fr 1fr 1fr; }
       .sg-4col.sg-table-head, .sg-4col .sg-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 0.5rem; }
       .sg-4col.sg-table-head { font-size: 0.5rem; letter-spacing: 0.04em; }
       .sg-4col .sg-row { font-size: 0.8rem; }
-      .sg-4col .sg-row-count, .sg-4col.sg-table-head span:nth-child(3) { padding-left: 1rem; }
-      @media (max-width: 385px) { .sg-4col .sg-row-count, .sg-4col.sg-table-head span:nth-child(3) { padding-left: 0; } }   /* very narrow: no room for the nudge */
-      @media (max-width: 340px) { .sg-4col .sg-row { font-size: 0.7rem; } .sg-4col.sg-table-head { font-size: 0.45rem; } .sg-4col .sg-row-count, .sg-4col.sg-table-head span:nth-child(3) { padding-left: 0; } }
+      .sg-table .sg-4col .sg-row-count, .sg-table .sg-4col.sg-table-head th:nth-child(3) { padding-left: 1rem; }
+      @media (max-width: 385px) { .sg-table .sg-4col .sg-row-count, .sg-table .sg-4col.sg-table-head th:nth-child(3) { padding-left: 0; } }   /* very narrow: no room for the nudge */
+      @media (max-width: 340px) { .sg-4col .sg-row { font-size: 0.7rem; } .sg-4col.sg-table-head { font-size: 0.45rem; } .sg-table .sg-4col .sg-row-count, .sg-table .sg-4col.sg-table-head th:nth-child(3) { padding-left: 0; } }
       .sg-search { width: 100%; }
-      .sg-tabs-row { flex-direction: column; align-items: stretch; }
+      .sg-tabs-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }   /* wrap would let the tabs set a width wider than a narrow phone */
+    }
+    /* Tablets and small windows: three equal cards that stay inside the page. The long values wrap
+       (centimetres and millilitres on a second line) instead of pushing the page sideways. */
+    @media (min-width: 761px) and (max-width: 1140px) {
+      .sg-specs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+      .sg-spec-col { min-width: 0; }
+      .sg-spec-row { gap: 0.5rem; letter-spacing: 0.06em; }
+      .sg-spec-row span { letter-spacing: inherit; }
+      .sg-spec-row span:last-child { white-space: normal; text-align: right; }
+      .sg-spec-row .sg-cm, .sg-spec-row .sg-ml { display: block; white-space: nowrap; }
     }
     /* Phone: the three pod cards swipe sideways instead of stacking */
     @media (max-width: 600px) {
@@ -306,73 +328,75 @@
     </a>
     <ul class="nav-links" id="nav-links">
         <li class="nav-has-dropdown">
-          <a href="./catalog.html">
+          <a href="/catalog">
             Shop
             <svg class="nav-chevron" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l5 5 5-5"/></svg>
           </a>
           <div class="nav-dropdown">
             <div class="nav-dropdown-inner">
               <div class="nav-drop-grid">
-                <a href="./build-your-system.html" class="nav-drop-card">
-                  <div class="nav-drop-img nav-drop-img--large"><img width="319" height="400" src="images/lifestyle_section/Build Your System Nav.webp" alt="Build Your System"></div>
+                <a href="/build-your-system" class="nav-drop-card">
+                  <div class="nav-drop-img nav-drop-img--large"><img width="319" height="400" src="images/lifestyle_section/Build Your System Nav-r.webp" alt="Build Your System" loading="lazy" decoding="async"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Build Your System</span>
                     <span class="nav-drop-desc">Build the stack that fits your entire supplement routine.</span>
                   </div>
                 </a>
-                <a href="./full-stack.html" class="nav-drop-card">
-                  <div class="nav-drop-img nav-drop-img--bottom"><img width="605" height="708" src="images/lifestyle_section/Hand Render.webp" alt="Full Stack"></div>
+                <a href="/full-stack" class="nav-drop-card">
+                  <div class="nav-drop-img nav-drop-img--bottom"><img width="605" height="708" src="images/lifestyle_section/Hand Render-r2.webp" alt="Full Stack" loading="lazy" decoding="async"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Full Stack</span>
                     <span class="nav-drop-desc">One of each pod. Save $16.</span>
                   </div>
                 </a>
-                <a href="./catalog.html#section-single-pods" class="nav-drop-card nav-drop-desktop">
-                  <div class="nav-drop-img nav-drop-img--small"><img width="500" height="500" src="images/lifestyle_section/Single Pods.png" alt="Single Pods"></div>
+                <a href="/catalog#section-single-pods" class="nav-drop-card nav-drop-desktop">
+                  <div class="nav-drop-img nav-drop-img--small"><img width="500" height="500" src="images/lifestyle_section/Single Pods.webp" alt="Single Pods" loading="lazy" decoding="async"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Single Pods</span>
                     <span class="nav-drop-desc">Shop each pod individually: powders, big pills, or little pills.</span>
                   </div>
                 </a>
-                <a href="./catalog.html" class="nav-drop-card nav-drop-desktop">
-                  <div class="nav-drop-img"><img width="1050" height="1400" src="images/lifestyle_section/Build Your System Hover Cutout 2.webp" alt="All Products"></div>
+                <a href="/catalog" class="nav-drop-card nav-drop-desktop">
+                  <div class="nav-drop-img"><img width="663" height="884" src="images/lifestyle_section/Build Your System Hover Cutout 2-r.webp" alt="All Products" loading="lazy" decoding="async"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">All Products</span>
                     <span class="nav-drop-desc">Browse the complete pilr collection.</span>
                   </div>
                 </a>
-                <a href="./powder-pod.html" class="nav-drop-card nav-drop-phone">
-                  <div class="nav-drop-img nav-drop-img--small"><img width="797" height="1000" src="images/lifestyle_section/Powder Pod Card.webp" alt="Powder Pod" loading="lazy"></div>
+                <a href="/powder-pod" class="nav-drop-card nav-drop-phone">
+                  <div class="nav-drop-img nav-drop-img--small"><img width="480" height="602" src="images/lifestyle_section/Powder Pod Card-r2.webp" alt="Powder Pod"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Powder Pod</span>
                     <span class="nav-drop-desc">Built for your daily powders.</span>
                   </div>
                 </a>
-                <a href="./large-pill-pod.html" class="nav-drop-card nav-drop-phone">
-                  <div class="nav-drop-img nav-drop-img--small"><img width="858" height="1000" src="images/lifestyle_section/Large Pill Pod Card 2.webp" alt="Large Pill Pod" loading="lazy"></div>
+                <a href="/large-pill-pod" class="nav-drop-card nav-drop-phone">
+                  <div class="nav-drop-img nav-drop-img--small"><img width="480" height="559" src="images/lifestyle_section/Large Pill Pod Card 2-r2.webp" alt="Large Pill Pod" loading="lazy"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Large Pill Pod</span>
                     <span class="nav-drop-desc">Holds your larger pills.</span>
                   </div>
                 </a>
-                <a href="./small-pill-pod.html" class="nav-drop-card nav-drop-phone">
-                  <div class="nav-drop-img nav-drop-img--small"><img width="945" height="1000" src="images/lifestyle_section/Small Pill Pod Card 2.webp" alt="Small Pill Pod" loading="lazy"></div>
+                <a href="/small-pill-pod" class="nav-drop-card nav-drop-phone">
+                  <div class="nav-drop-img nav-drop-img--small"><img width="480" height="508" src="images/lifestyle_section/Small Pill Pod Card 2-r2.webp" alt="Small Pill Pod" loading="lazy"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Small Pill Pod</span>
                     <span class="nav-drop-desc">Holds your smaller pills.</span>
                   </div>
                 </a>
               </div>
-            <a href="./catalog.html" class="nav-shop-all"><span class="nav-shop-all-text">Shop All Products</span> <span aria-hidden="true">&rarr;</span></a>
+            <a href="/size-guide" class="nav-size-guide-phone">Size Guide</a>
+            <a href="/catalog" class="nav-shop-all"><span class="nav-shop-all-text">Shop All Products</span> <span aria-hidden="true">&rarr;</span></a>
             </div>
           </div>
         </li>
-        <li><a href="./why-pilr.html">Why pilr</a></li>
-        <li><a href="./about.html">Our story</a></li>
-        <li><a href="./faq.html">FAQ</a></li>
+        <li><a href="/why-pilr">Why pilr</a></li>
+        <li><a href="/about">Our story</a></li>
+        <li><a href="/faq">FAQ</a></li>
+        <li><a href="/size-guide">Size Guide</a></li>
       </ul>
     <div class="nav-right">
-      <a href="./cart.html" class="nav-cart-btn" aria-label="Cart">
+      <a href="/cart" class="nav-cart-btn" aria-label="Cart">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
       </a>
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Open menu">
@@ -388,10 +412,11 @@
       <p class="sg-eyebrow">Size Guide</p>
       <h1 class="sg-title">Will it fit?</h1>
       <p class="sg-subtitle">What each pod holds, tested with real supplements.</p>
+      <p class="sg-intro">Check how many pills, capsules, softgels, gummies or powder servings fit before you choose a pod. The <a href="/small-pill-pod">Small Pill Pod</a> has three compartments for smaller pills, the <a href="/large-pill-pod">Large Pill Pod</a> has two for larger pills, and the <a href="/powder-pod">Powder Pod</a> holds powder. Pill counts are per compartment, and they vary by brand and pill shape.</p>
     </header>
 
     <section class="sg-specs" id="sg-specs" aria-label="Pod specifications">
-      <!-- filled by JS from the SIZE_GUIDE_DATA block below -->
+      <!--@size-guide specs-->
     </section>
     <div class="sg-specs-progress" aria-hidden="true"><span class="sg-specs-progress-fill"></span></div>
 
@@ -409,30 +434,31 @@
       </div>
 
       <div id="sg-panel" role="tabpanel" aria-labelledby="sg-tab-small" tabindex="0">
-        <div class="sg-table-head" id="sg-table-head"></div>
-        <div id="sg-table-rows"></div>
-        <p class="sg-no-match" id="sg-no-match">Not here? <a class="sg-inert-link" href="./tell-us.html">Tell us and we'll test it.</a></p>
+      <!--@size-guide tables-->
+        <p class="sg-no-match" id="sg-no-match">Not here? <a class="sg-inert-link" href="/tell-us">Tell us and we'll test it.</a></p>
       </div>
-      <p class="sg-footnote" id="sg-footnote"></p>
+      <p class="sg-footnote" id="sg-footnote"><!--@size-guide footnote--></p>
     </section>
 
     <section class="sg-buckets">
       <p class="sg-eyebrow">Not on the list?</p>
-      <h2 class="sg-h2" id="sg-bucket-title"></h2>
-      <p class="sg-subtitle" id="sg-bucket-sub"></p>
+      <h2 class="sg-h2" id="sg-bucket-title"><!--@size-guide bucket-heading--></h2>
+      <p class="sg-subtitle" id="sg-bucket-sub"><!--@size-guide bucket-sub--></p>
       <div class="sg-tabs-row">
         <div class="sg-tabs sg-tabs--bucket" role="tablist" aria-label="Pod type for the size buckets">
           <button type="button" class="sg-tab sg-tab--bucket" role="tab" aria-selected="true" data-pod="small">Small Pill Pod</button>
           <button type="button" class="sg-tab sg-tab--bucket" role="tab" aria-selected="false" tabindex="-1" data-pod="big">Large Pill Pod</button>
         </div>
       </div>
-      <div id="sg-bucket-rows"></div>
+      <div id="sg-bucket-rows">
+      <!--@size-guide buckets-->
+      </div>
       <p class="sg-footnote">This is just an estimate. Actual pill counts vary by brand and pill shape.</p>
     </section>
 
     <div class="sg-link-row">
-      <span>Don't see your supplement? <a class="sg-inert-link" href="./tell-us.html">Tell us and we'll test it.</a></span>
-      <a class="sg-link-cta" href="./tell-us.html">TELL US <span class="sg-cta-arrow">&rarr;</span></a>
+      <span>Don't see your supplement? <a class="sg-inert-link" href="/tell-us">Tell us and we'll test it.</a></span>
+      <a class="sg-link-cta" href="/tell-us">TELL US <span class="sg-cta-arrow">&rarr;</span></a>
     </div>
   </main>
 
@@ -440,7 +466,7 @@
 
   <script src="./pilr-pricing.js?v=20261128b"></script>
   <script src="./pilr-storefront.js?v=20261129e"></script>
-  <script src="./pilr-cart.js?v=20261129h"></script>
+  <script src="./pilr-cart.js?v=20261130b"></script>
   <script>
     const shopAllLi    = document.querySelector('.nav-has-dropdown')
     const shopDropdown = document.querySelector('.nav-dropdown')
@@ -473,66 +499,23 @@
     navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu))
   </script>
 
-  <!-- The size guide numbers live in src/size-guide-data.js (shared with Build Your System) -->
-  <script type="module">
-    import data from './src/size-guide-data.js'
-    window.SIZE_GUIDE_DATA = data
-  </script>
+  <!-- The size guide numbers live in src/size-guide-data.js and are written into the page at build time (site-build/size-guide.js). -->
 
   <script type="module">
     ;(function () {
-      var PODS = ['small', 'big', 'powder']
-      // The same pictures and hover effect as the Shop all product cards; each links to its product page.
-      var CARDS = {
-        small:  { href: './small-pill-pod.html',   sm: true,  img: 'images/lifestyle_section/Small Pill Pod Card 2.webp', transform: 'translateY(10px) scale(0.74)',          hover: 'images/lifestyle_section/Small Pill Pod Hover Cutout.png' },
-        big:    { href: './large-pill-pod.html', sm: true,  img: 'images/lifestyle_section/Large Pill Pod Card 2.webp', transform: 'translate(2px, 8px) scale(0.844)',      hover: 'images/lifestyle_section/Large Pill Pod Hover Cutout.webp' },
-        powder: { href: './powder-pod.html', sm: false, id: 'section-single-pods', img: 'images/lifestyle_section/Powder Pod Card.webp', transform: 'translate(3px, 5px) scale(0.795)', hover: 'images/lifestyle_section/Powder Pod Hover Cutout.webp' }
-      }
-      var data = null
       var activePod = 'small'
       var searchTerm = ''
 
       var tabs = Array.prototype.slice.call(document.querySelectorAll('.sg-tab:not(.sg-tab--bucket)'))
       var bucketTabs = Array.prototype.slice.call(document.querySelectorAll('.sg-tab--bucket'))
-      var bucketPod = 'small'
       var panel = document.getElementById('sg-panel')
-      var tableHead = document.getElementById('sg-table-head')
-      var tableRows = document.getElementById('sg-table-rows')
+      var tables = Array.prototype.slice.call(panel.querySelectorAll('.sg-pod-table'))
       var noMatch = document.getElementById('sg-no-match')
       var footnote = document.getElementById('sg-footnote')
-      var bucketTitle = document.getElementById('sg-bucket-title')
-      var bucketSub = document.getElementById('sg-bucket-sub')
       var bucketRows = document.getElementById('sg-bucket-rows')
+      var bucketLists = Array.prototype.slice.call(bucketRows.querySelectorAll('.sg-bucket-list'))
       var specsEl = document.getElementById('sg-specs')
       var searchInput = document.getElementById('sg-search-input')
-
-      function specRow(label, value) {
-        return '<div class="sg-spec-row"><span>' + label + '</span><span>' + value + '</span></div>'
-      }
-
-      function renderSpecs() {
-        specsEl.innerHTML = PODS.map(function (pod) {
-          var d = data[pod]
-          var c = CARDS[pod]
-          return (
-            '<div class="sg-spec-col">' +
-              '<a class="sg-spec-link shop-card"' + (c.id ? ' id="' + c.id + '"' : '') + ' href="' + c.href + '">' +
-                '<div class="sg-spec-photo shop-card-img' + (c.sm ? ' shop-card-img--sm' : '') + '">' +
-                  '<img src="' + c.img + '" alt="' + d.name + '" style="transform: ' + c.transform + ';">' +
-                  '<img class="shop-card-img-hover shop-card-img-hover--cutout" src="' + c.hover + '" alt="" loading="lazy" decoding="async">' +
-                '</div>' +
-                '<p class="sg-spec-name">' + d.name + '</p>' +
-              '</a>' +
-              specRow('Compartments', d.specs.compartments) +
-              specRow('Internal volume', d.specs.internalVolume) +
-              specRow('Height × width', d.specs.heightWidth.replace(/\s*(\([^)]*cm\))$/, '<span class="sg-cm"> $1</span>')) +
-            '</div>'
-          )
-        }).join('')
-      
-        fitSpecRows()
-        updateSpecsBar()
-      }
 
       // Every spec line (label + value) stays on one line, and they all share one text size: the size the longest line needs
       function fitSpecRows() {
@@ -567,60 +550,6 @@
       specsEl.addEventListener('scroll', updateSpecsBar, { passive: true })
       window.addEventListener('resize', updateSpecsBar)
 
-      function renderTableHead(d) {
-        // The pill pods also get a fourth column, "Servings", worked out from the pills per compartment
-        var four = d.countUnit === 'pills'
-        var three = d.columns.length === 3 && !four
-        tableHead.classList.toggle('sg-3col', three)
-        tableRows.classList.toggle('sg-3col', three)
-        tableHead.classList.toggle('sg-4col', four)
-        tableRows.classList.toggle('sg-4col', four)
-        var cols = four ? d.columns.concat(['Servings']) : d.columns
-        tableHead.innerHTML = cols.map(function (c) { return '<span>' + c + '</span>' }).join('')
-      }
-
-      // Servings per pod for a pill row: pills per compartment divided by the pills in one serving ("2 softgels" -> 2). No tested count, no number.
-      function servingsFor(row) {
-        var estimate = /^~/.test(String(row.count))   // "~ 30" = an estimate: keep the "~" on the servings too
-        var pills = parseInt(String(row.count).replace(/^~\s*/, ''), 10)
-        var per = parseInt(row.form, 10)
-        return isFinite(pills) && isFinite(per) && per > 0 ? (estimate ? '~ ' : '') + Math.floor(pills / per) : '\u2014'
-      }
-
-      function renderRows(d) {
-        // The "featured" supplements show by default, in that order; the rest appear only when a search matches them
-        var featured = d.featured || []
-        var ordered = featured.map(function (n) { return d.supplements.filter(function (r) { return r.name === n })[0] }).filter(Boolean)
-        var rest = d.supplements.filter(function (r) { return featured.indexOf(r.name) === -1 })
-        tableRows.innerHTML = ordered.concat(rest).map(function (row, i) {
-          return (
-            '<div class="sg-row" data-name="' + row.name.toLowerCase() + '"' + (d.featured && featured.indexOf(row.name) === -1 ? ' data-extra' : '') + '>' +
-              '<span class="sg-row-name">' + row.name + '</span>' +
-              '<span>' + row.form + '</span>' +
-              (row.size != null ? '<span class="sg-row-size">' + row.size + '</span>' : '') +
-              '<span class="sg-row-count">' + row.count + '</span>' +
-              (d.countUnit === 'pills' ? '<span class="sg-row-servings">' + servingsFor(row) + '</span>' : '') +
-            '</div>'
-          )
-        }).join('')
-      }
-
-      function renderBuckets(d) {
-        bucketTitle.textContent = d.bucketHeading
-        bucketSub.textContent = d.bucketSub
-        bucketRows.innerHTML = d.buckets.map(function (b, i) {
-          return (
-            '<div class="sg-bucket-row">' +
-              '<span class="sg-bucket-pill sg-bucket-pill--' + (i + 1) + '"></span>' +
-              '<span class="sg-bucket-label">' + b.label + '</span>' +
-              (b.like ? '<em class="sg-bucket-like">' + b.like + '</em>' : '') +
-              '<span class="sg-bucket-count">' + b.count + '</span>' +
-            '</div>'
-          )
-        }).join('')
-        fitBucketLike()
-      }
-
       // Phone: every "about the size of …" line stays on one line, and they all share one text size (the size the longest needs)
       function fitBucketLike() {
         var likes = Array.prototype.slice.call(bucketRows.querySelectorAll('.sg-bucket-like'))
@@ -635,9 +564,13 @@
       }
       window.addEventListener('resize', fitBucketLike)
 
+      function activeTable() {
+        return tables.filter(function (t) { return t.dataset.pod === activePod })[0]
+      }
+
       function applySearch() {
         var term = searchTerm.trim().toLowerCase()
-        var rows = tableRows.querySelectorAll('.sg-row')
+        var rows = activeTable().querySelectorAll('.sg-row')
         var visibleCount = 0
         rows.forEach(function (row) {
           // Only the featured supplements show by default; the rest appear when a search matches them
@@ -649,23 +582,21 @@
       }
 
       function renderPanel() {
-        var d = data[activePod]
         panel.setAttribute('aria-labelledby', 'sg-tab-' + activePod)
-        renderTableHead(d)
-        renderRows(d)
-        footnote.textContent = d.footnote
+        tables.forEach(function (t) { t.hidden = t.dataset.pod !== activePod })
+        footnote.textContent = activeTable().dataset.footnote
         applySearch()
       }
 
       // The "Not on the list?" section has its own pod tabs, separate from "What we tested".
       function setBucketTab(pod) {
-        bucketPod = pod
         bucketTabs.forEach(function (tab) {
           var selected = tab.dataset.pod === pod
           tab.setAttribute('aria-selected', selected ? 'true' : 'false')
           tab.tabIndex = selected ? 0 : -1
         })
-        renderBuckets(data[pod])
+        bucketLists.forEach(function (list) { list.hidden = list.dataset.pod !== pod })
+        fitBucketLike()
       }
 
       function setActiveTab(pod, opts) {
@@ -715,8 +646,9 @@
         applySearch()
       })
 
-      data = window.SIZE_GUIDE_DATA
-      renderSpecs()
+      fitSpecRows()
+      updateSpecsBar()
+      var PODS = ['small', 'big', 'powder']
       var params = new URLSearchParams(window.location.search)
       var requested = params.get('pod')
       var initial = PODS.indexOf(requested) !== -1 ? requested : 'small'

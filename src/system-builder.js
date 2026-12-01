@@ -52,8 +52,8 @@ const SUPPLEMENTS = {
 // the *paid* ids (not '-free'), so an add-on purchase never merges with
 // the free lid/scooper perk PilrCart grants automatically elsewhere.
 const ADD_ONS = {
-  'single-lid':     { label: 'Single Lid',     price: 9, image: 'images/lifestyle_section/Single Lid Card.webp', maxQty: 5 },
-  'travel-scooper': { label: 'Travel Scooper', price: 11, image: 'images/lifestyle_section/Scooper.png' },
+  'single-lid':     { label: 'Single Lid',     price: 9, image: 'images/lifestyle_section/Single Lid Card-r.webp', maxQty: 5 },
+  'travel-scooper': { label: 'Travel Scooper', price: 11, image: 'images/lifestyle_section/Scooper.webp' },
 }
 
 // ── Individual pod GLB paths ─────────────────────────────────
@@ -91,7 +91,7 @@ function formatPrice(n) { n = Math.round(n * 100) / 100; return '$' + (Number.is
 const ONE_OF_EACH = PRICING.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 })
 const CLASSIC_STACK = {
   id: 'classic-stack', title: 'Full Stack', price: ONE_OF_EACH.total,
-  image: 'images/lifestyle_section/Hand Render.webp',
+  image: 'images/lifestyle_section/Hand Render-r2.webp',
 }
 const CLASSIC_STACK_LIST_PRICE = ONE_OF_EACH.list
 
@@ -208,7 +208,7 @@ if (renderer) {
 // ── Static fallback ──────────────────────────────────────────
 // A product photo in place of the 3D view, shown when WebGL is unavailable or
 // a model fails or is too slow. Hidden by CSS while nothing is selected.
-const FALLBACK_IMAGE = 'images/lifestyle_section/Pilr Stack Cutout-trimmed.png'
+const FALLBACK_IMAGE = 'images/lifestyle_section/Pilr Stack Cutout-trimmed.webp'
 let fallbackEl = null
 function showFallback() {
   if (!fallbackEl) {
@@ -1509,9 +1509,9 @@ function getSuppListForPods(podTypes) {
 }
 
 const POD_IMAGES = {
-  'Small Pill Pod':   'images/lifestyle_section/Pill Pod.png',
-  'Large Pill Pod': 'images/lifestyle_section/Hybrid Pod.png',
-  'Powder Pod': 'images/lifestyle_section/Powder Pod Render.png',
+  'Small Pill Pod':   'images/lifestyle_section/Pill Pod.webp',
+  'Large Pill Pod': 'images/lifestyle_section/Hybrid Pod.webp',
+  'Powder Pod': 'images/lifestyle_section/Powder Pod Render.webp',
 }
 // Supplements whose chip name is too long for the opened pod table show a shorter name there (the chip and the row title keep the full name)
 const TABLE_NAMES = { fishoil: 'Fish Oil' }
@@ -1527,7 +1527,7 @@ const TABLE_NAMES = { fishoil: 'Fish Oil' }
 // currentCartTotal/currentCartListTotal.
 const FREE_LID = {
   title: 'Single Lid',
-  image: 'images/lifestyle_section/Single Lid Card.webp',
+  image: 'images/lifestyle_section/Single Lid Card-r.webp',
   listPrice: 9,
 }
 // The supplements line under a pod name always stays on one line: if it is too long for the row, the text shrinks a little (down to 10px)
@@ -1820,7 +1820,7 @@ function updateOfferLine(totalQty) {
   const pricesEl = wrap?.querySelector('.pi-subtotal-price')
   if (!pricesEl) return
   if (totalQty === 0) { delete pricesEl.dataset.live; return }
-  const intl = window.PilrCurrency && window.PilrCurrency.get() !== 'USD'   // free shipping is US-only, so no shipping value outside the US
+  const intl = window.PilrCurrency && window.PilrCurrency.country() !== 'US'   // free shipping is US-only, so no shipping value outside the US
   const ship = intl ? 0 : Number(wrap.dataset.piShip) || 0
   const scooper = gift && !gift.hidden ? Number(wrap.dataset.piScooper) || 0 : 0
   const pct = Number(wrap.dataset.piPercent) || 0

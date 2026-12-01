@@ -1955,24 +1955,24 @@ body {
 /* Full Stack photo needed its own zoom/crop to frame the suitcase
    and pod — tuned for that image specifically, not a general rule for
    every card's photo. */
-a[href="./full-stack.html"] .explore-routine-img img {
+a[href="/full-stack"] .explore-routine-img img {
   transform: scale(1.85) translateY(-35px) translateX(44px);
 }
-a[href="./full-stack.html"]:hover .explore-routine-img img {
+a[href="/full-stack"]:hover .explore-routine-img img {
   transform: scale(1.89) translateY(-35px) translateX(44px);
 }
 
-a[href="./build-your-system.html"] .explore-routine-img img {
+a[href="/build-your-system"] .explore-routine-img img {
   transform: scale(1.55) translateY(-43px);
 }
-a[href="./build-your-system.html"]:hover .explore-routine-img img {
+a[href="/build-your-system"]:hover .explore-routine-img img {
   transform: scale(1.59) translateY(-43px);
 }
 
-a[href="./catalog.html#section-single-pods"] .explore-routine-img img {
+a[href="/catalog#section-single-pods"] .explore-routine-img img {
   transform: scale(1.35) translateX(30px);
 }
-a[href="./catalog.html#section-single-pods"]:hover .explore-routine-img img {
+a[href="/catalog#section-single-pods"]:hover .explore-routine-img img {
   transform: scale(1.39) translateX(30px);
 }
 
@@ -6159,9 +6159,9 @@ a[href="./catalog.html#section-single-pods"]:hover .explore-routine-img img {
 }
 @media (max-width: 600px) {
   /* the photo crops were tuned for the wider desktop cards; shift them less in the narrower phone cards so no blank strip shows */
-  a[href="./build-your-system.html"] .explore-routine-img img { transform: scale(1.55) translateY(-29px); }
-  a[href="./full-stack.html"] .explore-routine-img img { transform: scale(1.85) translateY(-24px) translateX(30px); }
-  a[href="./catalog.html#section-single-pods"] .explore-routine-img img { transform: scale(1.35) translateX(20px); }
+  a[href="/build-your-system"] .explore-routine-img img { transform: scale(1.55) translateY(-29px); }
+  a[href="/full-stack"] .explore-routine-img img { transform: scale(1.85) translateY(-24px) translateX(30px); }
+  a[href="/catalog#section-single-pods"] .explore-routine-img img { transform: scale(1.35) translateX(20px); }
 }
 
 /* PHONE: 80px between the "View the full test" button and "For wherever you go" */
@@ -6764,7 +6764,7 @@ input[type="submit"]:focus:not(:focus-visible) { outline: none; }
 }
 
 /* Shop dropdown, All Products tile: the picture is 20%, 20%, then 10% bigger inside its tile */
-.nav-drop-card.nav-drop-desktop[href="./catalog.html"] .nav-drop-img img { transform: translate(9px, 8px) translateX(1.5%) scale(1.438); }
+.nav-drop-card.nav-drop-desktop[href="/catalog"] .nav-drop-img img { transform: translate(9px, 8px) translateX(1.5%) scale(1.438); }
 
 /* Phone, home page "Many problems" cards: the same slight blur as on web on the three photos */
 @media (max-width: 600px) {
@@ -6776,8 +6776,8 @@ input[type="submit"]:focus:not(:focus-visible) { outline: none; }
 
 /* Phone menu, Shop tiles: the Small Pill Pod picture is 5% smaller and the Large Pill Pod picture 1px further left inside their tiles */
 @media (max-width: 600px) {
-  .nav-links .nav-drop-card.nav-drop-phone[href="./small-pill-pod.html"] .nav-drop-img img { transform: translateX(1.5%) scale(0.95); }
-  .nav-links .nav-drop-card.nav-drop-phone[href="./large-pill-pod.html"] .nav-drop-img img { transform: translateX(calc(1.5% - 1px)); }
+  .nav-links .nav-drop-card.nav-drop-phone[href="/small-pill-pod"] .nav-drop-img img { transform: translateX(1.5%) scale(0.95); }
+  .nav-links .nav-drop-card.nav-drop-phone[href="/large-pill-pod"] .nav-drop-img img { transform: translateX(calc(1.5% - 1px)); }
 }
 
 /* Cart: item and offer pictures sit on the same light grey as the product cards;
@@ -8315,3 +8315,28 @@ body .pg-arrow:hover, body .pg-arrow:active, body .pg-arrow:focus { background: 
 .cart-drawer-qty-btn:disabled, .cart-qty-btn:disabled { opacity: 0.3; cursor: default; background: none; }
 /* Cart page: headings above the free gifts and the add-on row */
 .cart-section-label { margin: 1.5rem 0 0; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #7a8a94; }
+
+/* Size Guide in the menu: a tab on wide screens; on phones there is no room for a fifth tab,
+   so it sits at the left of the "Shop All Products" row under the product cards instead. */
+.nav-size-guide-phone { display: none !important; }
+@media (max-width: 600px) {
+  html body:not(#_) .nav-links > li:nth-child(5) { display: none; }
+  .nav-dropdown-inner { position: relative; }
+  html body:not(#_) .nav-links .nav-dropdown-inner a.nav-size-guide-phone {
+    display: block !important; position: absolute; left: 4px; bottom: 4px;
+    font-size: 13.9px; font-weight: 500; letter-spacing: normal; text-transform: none; color: #3d4b56;
+    text-decoration: underline; text-underline-offset: 4.8px; text-decoration-thickness: 1px;
+  }
+}
+
+/* Guides: the extra footer column and the "Related guides" links on product pages (only present when the guides are built) */
+@media (min-width: 601px) { .footer-links-grid:has(.footer-col--guides) { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 601px) and (max-width: 1100px) { .footer-links-grid:has(.footer-col--guides) { grid-template-columns: repeat(2, 1fr); } }
+.related-guides { width: calc(100% - 10vw); max-width: 820px; margin: 56px auto 64px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.related-guides h2 { font-size: 1.1rem; font-weight: 500; color: #5e6e7a; margin: 0 0 0.75rem; }
+.related-guides ul { list-style: none; margin: 0; padding: 0; }
+.related-guides li { border-top: 1px solid rgba(66,85,99,0.15); }
+.related-guides a { display: block; padding: 0.85rem 0; font-size: 0.95rem; color: #3d4f5c; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Product pages, Details: the material and food-contact statement, a full line above the spec rows */
+.product-accordion-panel .bc-material-note { margin: 0 0 0.6rem; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 0.85rem; line-height: 1.6; color: #5e6e7a; }

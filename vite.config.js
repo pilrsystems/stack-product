@@ -2,6 +2,9 @@ import { defineConfig } from 'vite'
 import { resolve } from 'path'
 import { readFileSync, readdirSync, existsSync, mkdirSync, copyFileSync } from 'fs'
 import { dirname } from 'path'
+import { productSchema } from './site-build/product-schema.js'
+import { sizeGuide } from './site-build/size-guide.js'
+import { guides, guideInputs, guidesIncluded, listGuides } from './site-build/guides.js'
 import { RATES, RATES_UPDATED, COUNTRIES, currencyForCountry } from './netlify/functions/currency.mjs'
 
 // Shared page sections. A page writes
@@ -45,14 +48,14 @@ function PRE_ORDER_PRICES(product = 'full-stack') {
 }
 
 const INCLUDE = /<!--@include\s+(\S+?)((?:\s+\w+="[^"]*")*)\s*-->/g
-function htmlPartials() {
+function htmlPartials(includeGuides) {
   const dir = resolve(__dirname, 'partials')
   return {
     name: 'html-partials',
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
-        const page = html.replace(INCLUDE, (_, file, attrs) => {
+      handler(html, ctx) {
+        let page = html.replace(INCLUDE, (_, file, attrs) => {
           let text = readFileSync(resolve(__dirname, file), 'utf8')
           let product = 'full-stack'
           for (const m of attrs.matchAll(/(\w+)="([^"]*)"/g)) {
@@ -79,6 +82,9 @@ function htmlPartials() {
           text = text.replace(/\{\{pi\.(\w+)\}\}/g, (all, key) => (PRE_ORDER_PRICES(product)[key] ?? all))
           return text
         }).replace(/\{\{pi\.(\w+)\}\}/g, (all, key) => (PRE_ORDER_PRICES()[key] ?? all))
+        page = page.replace(/<!--@product-schema ([\w-]+)-->/g, (_, id) => productSchema(__dirname, id))
+        if (page.includes('<!--@size-guide')) page = sizeGuide(page)
+        page = guides(__dirname, page, includeGuides, ctx.filename)
         // The pre-order banner pushes the header and page down. The class that makes that room is set here, in the
         // HTML itself: added later by script, it moved the whole page after it had appeared (layout shift).
         if (!page.includes('class="preorder-bar"')) return page
@@ -138,6 +144,13 @@ function copyReferencedImages() {
           copyFileSync(from, to)
         }
       }
+      // The original pictures that were replaced by smaller WebP files stay at their old addresses:
+      // carts saved in visitors' browsers, share tags, structured data and old emails still use them.
+      for (const rel of JSON.parse(readFileSync(resolve(__dirname, 'site-build/legacy-images.json'), 'utf8'))) {
+        const to = resolve(__dirname, 'dist', rel)
+        mkdirSync(dirname(to), { recursive: true })
+        copyFileSync(resolve(__dirname, rel), to)
+      }
     },
   }
 }
@@ -163,9 +176,16 @@ function devGeo() {
   }
 }
 
-export default defineConfig({
+// Adds the guides to the sitemap and llms.txt once public/ has been copied into dist.
+function guidePages(included) {
+  return { name: 'guide-pages', apply: 'build', closeBundle: () => listGuides(__dirname, included) }
+}
+
+export default defineConfig(({ command }) => {
+const includeGuides = guidesIncluded(__dirname, command)
+return {
   base: '/',
-  plugins: [htmlPartials(), attributionScript(), copyReferencedImages(), devGeo()],
+  plugins: [htmlPartials(includeGuides), attributionScript(), copyReferencedImages(), guidePages(includeGuides), devGeo()],
   server: {
     allowedHosts: true,
   },
@@ -199,7 +219,10 @@ export default defineConfig({
         faq: resolve(__dirname, 'faq.html'),
         cart: resolve(__dirname, 'cart.html'),
         shop: resolve(__dirname, 'shop.html'),
+        notFound: resolve(__dirname, '404.html'),
+        ...(includeGuides ? guideInputs(__dirname) : {}),
       },
     },
   },
+}
 })

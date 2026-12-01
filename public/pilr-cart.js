@@ -12,13 +12,13 @@
   // The Full Stack is not a cart item: adding it adds one of each pod, which the 3-pod tier prices at $68.
   const P_ = global.PilrPricing
   const POD_PRODUCT = {
-    'pill-pod':   { title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero.png' },
-    'hybrid-pod': { title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.png' },
-    'powder-pod': { title: 'Powder Pod', image: 'images/lifestyle_section/Powder Pod Render.png' },
+    'pill-pod':   { title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero-r.webp' },
+    'hybrid-pod': { title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.webp' },
+    'powder-pod': { title: 'Powder Pod', image: 'images/lifestyle_section/Powder Pod Render.webp' },
   }
   const GIFT_PRODUCT = {
-    lid:     { id: 'single-lid-free', title: 'Free Single Lid', image: 'images/lifestyle_section/Single Lid Card.webp' },
-    scooper: { id: 'travel-scooper-free', title: 'Free Travel Scooper', image: 'images/lifestyle_section/Scooper.png' },
+    lid:     { id: 'single-lid-free', title: 'Free Single Lid', image: 'images/lifestyle_section/Single Lid Card-r.webp' },
+    scooper: { id: 'travel-scooper-free', title: 'Free Travel Scooper', image: 'images/lifestyle_section/Scooper.webp' },
   }
   const FREE_SHIPPING_THRESHOLD = 75
 
@@ -451,14 +451,14 @@
   // back to where it was bought. The two free-perk ids share their paid
   // counterpart's page.
   const PRODUCT_PAGE_BY_ID = {
-    'pill-pod': 'small-pill-pod.html',
-    'hybrid-pod': 'large-pill-pod.html',
-    'powder-pod': 'powder-pod.html',
-    'classic-stack': 'full-stack.html',
-    'travel-scooper': 'travel-scooper.html',
-    'travel-scooper-free': 'travel-scooper.html',
-    'single-lid': 'single-lid.html',
-    'single-lid-free': 'single-lid.html',
+    'pill-pod': '/small-pill-pod',
+    'hybrid-pod': '/large-pill-pod',
+    'powder-pod': '/powder-pod',
+    'classic-stack': '/full-stack',
+    'travel-scooper': '/travel-scooper',
+    'travel-scooper-free': '/travel-scooper',
+    'single-lid': '/single-lid',
+    'single-lid-free': '/single-lid',
   }
 
   // Short one-line blurb shown under each cart drawer row, Hears-style
@@ -648,7 +648,7 @@
     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 7 9.5 17.5 4 12"/></svg>'
 
   function shippingBarHtml() {
-    if (global.PilrCurrency && global.PilrCurrency.get() !== 'USD') return ''   // free shipping is for US orders; Managed Markets prices shipping elsewhere
+    if (global.PilrCurrency && global.PilrCurrency.country() !== 'US') return ''   // free shipping is for US orders; Managed Markets prices shipping elsewhere
     const total     = getCartTotal()
     const remaining = FREE_SHIPPING_THRESHOLD - total
     // Pre-order: every order ships free, so the bar is always full while something is in the cart
@@ -686,14 +686,14 @@
   // id at render time (so carts saved earlier with older pictures pick them up too);
   // anything not listed keeps the picture it was added with.
   const CARD_IMAGE_BY_ID = {
-    'classic-stack':        'images/lifestyle_section/Hand Render.png',
-    'powder-pod':           'images/lifestyle_section/Powder Pod Card.png',
-    'hybrid-pod':           'images/lifestyle_section/Large Pill Pod Card 2.png',
-    'pill-pod':             'images/lifestyle_section/Small Pill Pod Card 2.png',
-    'travel-scooper':       'images/lifestyle_section/Travel Scooper Card.png',
-    'travel-scooper-free':  'images/lifestyle_section/Travel Scooper Card.png',
-    'single-lid':           'images/lifestyle_section/Single Lid Card.webp',
-    'single-lid-free':      'images/lifestyle_section/Single Lid Card.webp',
+    'classic-stack':        'images/lifestyle_section/Hand Render-r.webp',
+    'powder-pod':           'images/lifestyle_section/Powder Pod Card-r.webp',
+    'hybrid-pod':           'images/lifestyle_section/Large Pill Pod Card 2-r.webp',
+    'pill-pod':             'images/lifestyle_section/Small Pill Pod Card 2-r.webp',
+    'travel-scooper':       'images/lifestyle_section/Travel Scooper Card.webp',
+    'travel-scooper-free':  'images/lifestyle_section/Travel Scooper Card.webp',
+    'single-lid':           'images/lifestyle_section/Single Lid Card-r.webp',
+    'single-lid-free':      'images/lifestyle_section/Single Lid Card-r.webp',
   }
   function cardImageFor(id, fallback) { return CARD_IMAGE_BY_ID[id] || fallback }
 
@@ -749,8 +749,8 @@
   // "+" buys the real, paid Single Lid / Travel Scooper (an ordinary cart line, so it never counts toward the pod
   // tier or the free gifts); "-" takes bought ones away and stops at the free units.
   const EXTRA_PRODUCT = {
-    lid:     { id: 'single-lid',     title: 'Single Lid',     image: 'images/lifestyle_section/Single Lid Card.webp' },
-    scooper: { id: 'travel-scooper', title: 'Travel Scooper', image: 'images/lifestyle_section/Scooper.png' },
+    lid:     { id: 'single-lid',     title: 'Single Lid',     image: 'images/lifestyle_section/Single Lid Card-r.webp' },
+    scooper: { id: 'travel-scooper', title: 'Travel Scooper', image: 'images/lifestyle_section/Scooper.webp' },
   }
   // -> { gifts: rows with free units, offer: rows to buy from zero, merged: ids of paid lines shown in a gift row }
   // A row: { id, title, image, free, quantity, total, listTotal, note }
@@ -815,9 +815,9 @@
   // scooper and lid have their own rows with -/+). Carries no state of its own;
   // offerPrice() below always reflects whatever's actually in the cart right now.
   const OFFER_PRODUCTS = [
-    { id: 'pill-pod',   title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero.png' },
-    { id: 'hybrid-pod', title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.png' },
-    { id: 'powder-pod', title: 'Powder Pod',     image: 'images/lifestyle_section/Powder Pod Render.png' },
+    { id: 'pill-pod',   title: 'Small Pill Pod', image: 'images/lifestyle_section/Pill Pod Hero-r.webp' },
+    { id: 'hybrid-pod', title: 'Large Pill Pod', image: 'images/lifestyle_section/Hybrid Pod.webp' },
+    { id: 'powder-pod', title: 'Powder Pod',     image: 'images/lifestyle_section/Powder Pod Render.webp' },
   ]
   // A single pod's offer price is what adding ONE MORE would actually cost right now.
   function offerPrice(id) {
@@ -977,7 +977,7 @@
         '<span>' + formatMoney(getCartTotal() - promoDiscount) + '</span>' +
       '</div>' +
       '<button type="button" class="cart-drawer-checkout-btn" id="cart-drawer-checkout-btn">Checkout</button>' +
-      '<p class="cart-drawer-refund-note">Pre-orders can be cancelled anytime before they ship for a full refund. <a href="./pre-order-refund-policy.html" target="_blank" rel="noopener">Pre-order refund policy</a></p>'
+      '<p class="cart-drawer-refund-note">Pre-orders can be cancelled anytime before they ship for a full refund. <a href="/pre-order-refund-policy" target="_blank" rel="noopener">Pre-order refund policy</a></p>'
 
     const promoApply = document.getElementById('cart-drawer-promo-apply')
     if (promoApply) {
@@ -1061,7 +1061,7 @@
     setTimeout(go, 4000)
   }
   const pageName = location.pathname.replace(/\/$/, '').split('/').pop().replace(/\.html$/, '')
-  const viewedId = Object.keys(GA_PRODUCT).find(id => PRODUCT_PAGE_BY_ID[id] === pageName + '.html')
+  const viewedId = Object.keys(GA_PRODUCT).find(id => PRODUCT_PAGE_BY_ID[id] === '/' + pageName)
   const usdPrice = id => id === 'classic-stack'
     ? P_.pods({ 'pill-pod': 1, 'hybrid-pod': 1, 'powder-pod': 1 }, P_.USD, 'USD').total
     : P_.USD[FLAT_PRICE_KEY[id] || id]
@@ -1080,4 +1080,4 @@
 })(window)
 
 // Currency picker + country detection (own file so the rates/picker can change without touching the cart).
-;(function () { var s = document.createElement('script'); s.src = '/pilr-currency.js?v=20261128a'; document.head.appendChild(s) })()
+;(function () { var s = document.createElement('script'); s.src = '/pilr-currency.js?v=20261130b'; document.head.appendChild(s) })()
