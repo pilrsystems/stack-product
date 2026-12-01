@@ -6834,7 +6834,7 @@ input[type="submit"]:focus:not(:focus-visible) { outline: none; }
 /* below the threshold only "Pre-orders now open" shows, standing still */
 .preorder-bar[data-mode="static"] .pob-msg--claim { display: none; }
 
-.pob-dot { position: relative; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: currentColor; flex: none; }
+.pob-dot { position: relative; width: 7px; height: 7px; margin: 0 10px; border-radius: 50%; background: currentColor; flex: none; }
 .pob-dot::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
   border: 1px solid currentColor; opacity: 0.5; animation: pobPulse 2s ease-out infinite;
@@ -8306,7 +8306,7 @@ body .sys-panel-body .bf-offer-btn + .system-cta { margin-top: 0; }
 /* product photo arrows: no white dot behind them on hover or tap, on any screen */
 body .pg-arrow:hover, body .pg-arrow:active, body .pg-arrow:focus { background: none; }
 
-/* Top bar, narrow phones: tighter lettering so the Black Friday perks fit on one line */
+/* Top bar, narrow phones: tighter lettering so each message fits on one line */
 @media (max-width: 359px) {
   .preorder-bar { padding: 0 0.5rem; letter-spacing: 0.05em; }
 }
