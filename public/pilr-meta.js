@@ -38,14 +38,15 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
   function sendServer(name, params, id) {
     var body = { event_name: name, event_id: id, event_time: Math.floor(Date.now() / 1000), event_source_url: global.location.href, custom_data: params || {} }
     var tries = 0
-    // the pixel sets the _fbp cookie a moment after it loads: wait for it (at most 1.5 s), then send
-    ;(function go() {
+    // Meta only matches the two copies (same eventID) reliably when the server copy arrives AFTER the browser copy, so it
+    // is sent 2 s later (not in the same instant). Also gives the pixel time to set the _fbp cookie: waits for it up to 1.5 s more.
+    setTimeout(function go() {
       var fbp = cookie('_fbp')
       if (!fbp && tries++ < 15) return setTimeout(go, 100)
       body.fbp = fbp || undefined
       body.fbc = cookie('_fbc') || fbcFromUrl() || undefined
       try { global.fetch('/api/meta-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}) } catch (_) {}
-    })()
+    }, 2000)
   }
   // The one way an event is sent. Never lets the pixel break the page or the cart.
   function track(name, params) {
