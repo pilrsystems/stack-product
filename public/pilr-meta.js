@@ -1,7 +1,7 @@
 // Meta (Facebook) pixel for the site. Loaded in the <head> of every page, next to the GA4 tag.
 // EVERY event goes through pilrMeta.track(), which gives it a unique eventID, so a server-side Conversions API
 // can later send the same event with the same ID and Meta counts it once.
-// The site sends PageView, ViewContent and AddToCart only. It must NOT send InitiateCheckout or Purchase:
+// The site sends PageView, ViewContent and AddToCart only (ViewContent and AddToCart also server side, see sendServer below). It must NOT send InitiateCheckout or Purchase:
 // Shopify's Facebook & Instagram app sends those from checkout, to the same pixel.
 
 // ── Meta's standard base code ───────────────────────────────────────────────
@@ -24,11 +24,35 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
     // Older browsers: the same kind of random ID, built by hand.
     return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (d) { return (d ^ c.getRandomValues(new Uint8Array(1))[0] & 15 >> d / 4).toString(16) })
   }
+  // Server side (Conversions API): ViewContent and AddToCart are also posted to /api/meta-event with the SAME eventID, so
+  // Meta counts each once. Not PageView, and never the checkout events (Shopify's app sends those).
+  var SERVER = { ViewContent: 1, AddToCart: 1 }
+  function cookie(name) {
+    var m = ('; ' + document.cookie).split('; ' + name + '=')
+    return m.length === 2 ? m.pop().split(';').shift() : ''
+  }
+  function fbcFromUrl() {
+    var m = /[?&]fbclid=([^&#]+)/.exec(global.location.search)
+    return m ? 'fb.1.' + Date.now() + '.' + m[1] : ''
+  }
+  function sendServer(name, params, id) {
+    var body = { event_name: name, event_id: id, event_time: Math.floor(Date.now() / 1000), event_source_url: global.location.href, custom_data: params || {} }
+    var tries = 0
+    // the pixel sets the _fbp cookie a moment after it loads: wait for it (at most 1.5 s), then send
+    ;(function go() {
+      var fbp = cookie('_fbp')
+      if (!fbp && tries++ < 15) return setTimeout(go, 100)
+      body.fbp = fbp || undefined
+      body.fbc = cookie('_fbc') || fbcFromUrl() || undefined
+      try { global.fetch('/api/meta-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}) } catch (_) {}
+    })()
+  }
   // The one way an event is sent. Never lets the pixel break the page or the cart.
   function track(name, params) {
     try {
       var id = eventId()
       global.fbq('track', name, params || {}, { eventID: id })
+      if (SERVER[name]) sendServer(name, params, id)
       return id
     } catch (_) {}
   }
