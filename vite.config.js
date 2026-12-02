@@ -116,8 +116,8 @@ function attributionScript() {
 
 // Images that are only named inside JavaScript (the home page hero slides, videos, posters) are
 // not seen by Vite's build, so they were missing from the live site. After the build, this copies
-// every images/... file that a page or script mentions into dist at the same path.
-const IMAGE_REF = /['"(=]\s*((?:\.\/)?images\/[^'"()<>]+?\.(?:png|jpe?g|webp|svg|gif|mp4|webm|mov))/gi
+// every images/... file that a page or script mentions into dist at the same path (also the 2nd, 3rd... file of a srcset list).
+const IMAGE_REF = /['"(=,]\s*((?:\.\/)?images\/[^'"()<>]+?\.(?:png|jpe?g|webp|svg|gif|mp4|webm|mov))/gi
 function copyReferencedImages() {
   return {
     name: 'copy-referenced-images',

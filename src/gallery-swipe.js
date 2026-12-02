@@ -22,23 +22,25 @@ function slideFor(i, stacked) {
   const src = stacked ? stacked[i] : null
   if (src && src.tagName === 'VIDEO') {
     const v = document.createElement('video')
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '')
     v.src = src.getAttribute('src') || ''
-    if (src.getAttribute('poster')) v.poster = src.getAttribute('poster')
+    if (src.getAttribute('poster') || src.dataset.poster) v.dataset.poster = src.getAttribute('poster') || src.dataset.poster   // set when the slide is next to the one on screen (see below)
     slide.appendChild(v)
   } else if (src && src.tagName === 'IMG') {
     const img = document.createElement('img')
+    // same smaller/larger candidates as the page's own photo, so a phone downloads the small one
+    if (src.getAttribute('srcset')) { img.srcset = src.getAttribute('srcset'); img.sizes = '(max-width: 600px) calc(100vw - 48px)' }
     img.src = src.getAttribute('src'); img.alt = src.getAttribute('alt') || ''; img.loading = i < 2 ? 'eager' : 'lazy'; img.draggable = false
     const pos = positionOf(src.getAttribute('style'))
     if (pos) img.style.objectPosition = pos
     slide.appendChild(img)
   } else if (thumbs[i] && thumbs[i].dataset.video) {
     const v = document.createElement('video')
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none'
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '')
     v.src = thumbs[i].dataset.video
-    if (thumbs[i].dataset.poster) v.poster = thumbs[i].dataset.poster
+    if (thumbs[i].dataset.poster) v.dataset.poster = thumbs[i].dataset.poster
     const vpos = positionOf(thumbs[i].dataset.imgstyle)
     if (vpos) v.style.objectPosition = vpos
     slide.appendChild(v)
@@ -101,8 +103,16 @@ function build() {
     })
   })
 
-  // videos play only while they are the photo on screen
+  // a video's poster picture downloads once its slide is next to the one on screen, not with the first photo
   const vids = swipe.querySelectorAll('video')
+  const loadPoster = (v) => { if (v.dataset.poster) { v.poster = v.dataset.poster; delete v.dataset.poster } }
+  if ('IntersectionObserver' in window) {
+    const near = new IntersectionObserver((entries) => entries.forEach((en) => { if (en.isIntersecting) { loadPoster(en.target); near.unobserve(en.target) } }),
+      { root: swipe, rootMargin: '0px 100% 0px 100%' })
+    vids.forEach((v) => near.observe(v))
+  } else vids.forEach(loadPoster)
+
+  // videos play only while they are the photo on screen
   if (vids.length && 'IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => entries.forEach((en) => {
       if (en.isIntersecting && en.intersectionRatio > 0.6) en.target.play().catch(() => {})

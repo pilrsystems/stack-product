@@ -8344,3 +8344,14 @@ body .pg-arrow:hover, body .pg-arrow:active, body .pg-arrow:focus { background: 
 
 /* Product pages, Details: the material and food-contact statement, a full line above the spec rows */
 .product-accordion-panel .bc-material-note { margin: 0 0 0.6rem; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 0.85rem; line-height: 1.6; color: #5e6e7a; }
+
+/* Product pages: the thumbnails inside the closed menu / closed Shop dropdown are not fetched together with the first screen
+   (they are in the page, only hidden by opacity, so the browser would load them straight away).
+   nav-menu.js removes data-defer-nav-imgs a moment after the page has loaded, and at once when the menu is opened or hovered. */
+html[data-defer-nav-imgs] .nav-links:not(.open) .nav-has-dropdown:not(.dropdown-active) .nav-drop-img img { display: none; }
+
+/* Phones: the stacked gallery photos are replaced by the swipe strip (gallery-swipe.js) and, until it is built, only the first one is seen,
+   so the others are not drawn - the browser then no longer downloads each of them twice, early, on top of the first photo. */
+@media (max-width: 600px) {
+  .pg-main-frame .pg-main-img:not(.is-active) { display: none; }
+}
