@@ -104,6 +104,8 @@
     P.POD_IDS.forEach(function (id) { prices[id] = unit[id] || 0 })
     var subtotal = P.pods(qty, prices, currency).total + others
     var expected = subtotal - (promoPercent ? P.codeDiscount(subtotal, promoPercent, currency) : 0)
+    // A code worth the whole cart takes the place of the gift discount: the gifts cost nothing then either.
+    if (Math.round(shopify * 100) <= 0) giftsFree = true
     var wanted = input.lines.reduce(function (n, l) { return n + l.quantity }, 0)
     var round = function (n) { return Math.round(n * 100) / 100 }
     return { currency: currency, shopify: round(shopify), expected: round(expected), complete: got === wanted, giftsFree: giftsFree }
