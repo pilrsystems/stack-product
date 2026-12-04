@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────
-   Where the buyer came from. Shopify cannot see this: checkout is a draft order on
+   Where the buyer came from. Shopify cannot see this: checkout is on
    checkout.pilrsystems.com, so it is saved here in a first-party cookie (30 days) and
-   /api/checkout copies it onto the draft order (netlify/functions/attribution.mjs).
+   the cart carries it to the order as attributes (netlify/functions/attribution.mjs).
 
    The cookie is written only on an "arrival": the first visit, a link with utm_ values,
    or a visit from another website. Moving between our own pages, and coming back

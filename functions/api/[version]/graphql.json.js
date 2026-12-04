@@ -1,15 +1,13 @@
 // Same-origin Storefront API proxy: /api/2025-10/graphql.json and /api/unstable/graphql.json.
-// Shopify sets its HTTP-only visitor cookies on the response, so they belong to this site, and the cart is
-// created with the same visitor as the analytics events.
+// Shopify sets its HTTP-only visitor cookies on the response, so they belong to this site.
 //
-// Deliberately narrow: POST only, small body, and only the two requests the site makes (the cookie query and
-// cartCreate). It holds no secrets: the public Storefront token comes from the browser, as before.
+// Deliberately narrow: POST only, small body, and only the cookie query. Carts are NOT created here: Shopify
+// throttles them from this shared address. It holds no secrets: the public Storefront token comes from the browser.
 const UPSTREAM = 'https://pilr-2.myshopify.com'
 const VERSIONS = ['2025-10', 'unstable']
 const STOREFRONT_ID = '178229'   // the "Pilr Headless" storefront
 const ALLOWED = [
   /^query ensureCookies \{ consentManagement \{/,
-  /^mutation Create\(\$input: CartInput!\) \{ cartCreate\(input: \$input\) \{/,
 ]
 const FORWARD = ['content-type', 'accept', 'accept-language', 'user-agent', 'origin', 'referer',
   'x-shopify-storefront-access-token', 'shopify-storefront-consent-management', 'x-shopify-visittoken', 'x-shopify-uniquetoken']

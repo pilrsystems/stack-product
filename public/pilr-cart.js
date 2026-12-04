@@ -112,11 +112,6 @@
   }
 
 
-  // Sends the cart to /api/checkout (netlify/functions/create-checkout.mjs), which
-  // builds a Shopify draft order with the site's own prices and returns Shopify's
-  // payment page. While that function is switched off (it answers 503) the
-  // original "available soon" message is shown instead.
-  const CHECKOUT_SOON_MESSAGE = 'Checkout will be available once our store is live. Thank you for your interest!'
   // Coming back from Shopify's checkout with the browser's Back button restores this page exactly as it
   // was left, including a checkout button stuck on "One moment…". Put those buttons back to normal.
   function resetCheckoutButtons() {
@@ -129,9 +124,7 @@
 
   // ── GA4 ───────────────────────────────────────────────────────────────────
   // The site sends view_item, add_to_cart and view_cart (the gtag tag is on every page). Shopify's Google & YouTube
-  // app sends begin_checkout and purchase from checkout, to the same property, so the site must never send purchase.
-  // One exception: the app sends no begin_checkout on the draft-order (fallback) checkout, so the site sends it
-  // there, and only there.
+  // app sends begin_checkout and purchase from checkout, to the same property, so the site must never send either.
   // item_id is built exactly as that app builds it: shopify_<target country>_<product id>_<variant id>.
   // 'ZZ' is the target_country in the app's pixel settings (see webPixelsConfigList on checkout.pilrsystems.com);
   // if the app's Merchant Center country changes, change it here too. item_name is the Shopify product title.
@@ -179,86 +172,48 @@
     track('add_to_cart', cart.items.filter(i => added[i.id]).map(i => ({ id: i.id, price: i.price, quantity: added[i.id] })))
   }
   const trackViewCart = () => track('view_cart', getCart().items)
-  // Draft-order checkout only. value is after the promo code, like the app's begin_checkout. GA sends it as the page
-  // closes for the redirect.
-  const trackDraftCheckout = () => track('begin_checkout', getCart().items, null, money2(getCartTotal() - getPromoDiscount()))
 
-  // Clarity events, sent only when there is a checkout to redirect to. Clarity queues the calls and nothing is
+  // Clarity event, sent only when there is a checkout to redirect to. Clarity queues the call and nothing is
   // awaited, so a missing, blocked or broken Clarity never holds up the redirect.
-  function trackClarityCheckout(draftOrderId) {
-    try {
-      if (typeof global.clarity !== 'function') return
-      global.clarity('event', 'begin_checkout')
-      if (draftOrderId) global.clarity('set', 'draft_order_id', String(draftOrderId))
-    } catch (_) {}
+  function trackClarityCheckout() {
+    try { if (typeof global.clarity === 'function') global.clarity('event', 'begin_checkout') } catch (_) {}
   }
 
-  async function getCheckoutConfig() {
+  // Cart attributes saying where the buyer came from. Checkout works without them.
+  async function getAttributes() {
     try {
       const res = await fetch('/api/checkout-config', { cache: 'no-store' })
       const data = res.ok ? await res.json() : null
-      if (data && (data.mode === 'storefront' || data.mode === 'draft')) return data
-    } catch (_) {}
-    return { mode: 'draft', attributes: [] }
-  }
-
-  // Shopify's own cart and checkout. Returns true when it has handled the click. Anything wrong (Shopify down, a
-  // tier discount not active, a line missing) returns false, and the draft-order checkout takes over at the same prices.
-  async function nativeCheckout(config, reset) {
-    try {
-      const S = global.PilrStorefront
-      const variants = S.variantsFor(global.location.hostname)
-      const promo = getPromo()
-      const country = global.PilrCurrency ? global.PilrCurrency.country() : ''
-      const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: config.attributes, country: /^[A-Z]{2}$/.test(country) ? country : '' })
-      const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
-      if (refused) { reset(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return true }
-      const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
-      // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
-      const comparable = !promo || isHouseCode(promo.code)
-      if (!check.complete || (comparable && check.shopify > check.expected + 0.001)) { console.warn('native checkout skipped', check); return false }
-      trackClarityCheckout()
-      global.location.href = made.cart.checkoutUrl
-      return true
-    } catch (err) {
-      console.warn('native checkout failed', err && err.message)
-      return false
+      return (data && data.attributes) || []
+    } catch (_) {
+      return []
     }
   }
 
+  // Every checkout is a Shopify cart and Shopify's own checkout. If Shopify cannot give a cart that holds every item at
+  // no more than the price shown, the shopper is asked to try again.
+  const CHECKOUT_FAILED_MESSAGE = 'Sorry, checkout did not load. Please try again in a moment.'
   async function startCheckout(btn) {
     const label = btn ? (btn.dataset.checkoutLabel || btn.textContent) : ''
     if (btn) { btn.dataset.checkoutLabel = label; btn.disabled = true; btn.textContent = 'One moment…' }
     const reset = () => { if (btn) { btn.disabled = false; btn.textContent = label } }
-    const config = await getCheckoutConfig()
-    if (config.mode === 'storefront') {
-      if (await nativeCheckout(config, reset)) return
-      // The draft-order checkout only knows FIRST1000: never send someone there without the code they applied.
-      const p = getPromo()
-      if (p && !isHouseCode(p.code)) { reset(); alert('We could not open checkout with your code. Please try again in a moment.'); return }
-    }
     try {
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: getCart().items.map(i => ({ id: i.id, quantity: i.quantity })), code: (getPromo() || {}).code, currency: global.PilrCurrency ? global.PilrCurrency.get() : 'USD', country: global.PilrCurrency ? global.PilrCurrency.country() : '' }),
-      })
-      if (res.status === 400) {
-        const bad = await res.json().catch(() => null)
-        if (bad && bad.error === 'promo invalid') { reset(); setPromo(null); alert((bad.message || 'That promo code can no longer be used.') + ' It has been removed from your cart.'); return }
-      }
-      if (res.status === 503 || res.status === 404) { reset(); alert(CHECKOUT_SOON_MESSAGE); return }
-      const data = await res.json()
-      if (res.ok && data && data.url) {
-        trackDraftCheckout()
-        trackClarityCheckout(data.draftOrderId)
-        global.location.href = data.url
-        return
-      }
-      throw new Error('no url')
-    } catch (_) {
+      const S = global.PilrStorefront
+      const variants = S.variantsFor(global.location.hostname)
+      const promo = getPromo()
+      const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: await getAttributes(), country: countryCode() })
+      const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
+      if (refused) { reset(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return }
+      const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
+      // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
+      const comparable = !promo || isHouseCode(promo.code)
+      if (!check.complete || (comparable && check.shopify > check.expected + 0.001)) throw new Error('cart does not match: ' + JSON.stringify(check))
+      trackClarityCheckout()
+      global.location.href = made.cart.checkoutUrl
+    } catch (err) {
+      console.warn('checkout failed', err && err.message)
       reset()
-      alert('Sorry, checkout did not load. Please try again in a moment.')
+      alert(CHECKOUT_FAILED_MESSAGE)
     }
   }
 
@@ -321,10 +276,9 @@
     return money2(getCart().items.reduce((sum, i) => sum + i.price * i.quantity, 0))
   }
 
-  // Promo code applied in the cart. With Shopify's checkout, ANY Shopify discount code works: the cart is sent to
-  // Shopify with the code, and Shopify's answer (does it apply, and what does the cart then cost) is what we show.
-  // Shopify applies the code again at checkout. In the draft-order (rollback) mode only FIRST1000 works, checked by
-  // /api/promo as before. The code is kept in the browser so it survives page changes: { code, shopify?, percent? }
+  // Promo code applied in the cart. ANY Shopify discount code works: the cart is sent to Shopify with the code, and
+  // Shopify's answer (does it apply, and what does the cart then cost) is what we show. Shopify applies the code again
+  // at checkout. The code is kept in the browser so it survives page changes: { code, percent? }
   const PROMO_KEY = 'pilr-promo'
   const HOUSE_CODE = 'FIRST1000'   // the site's own offer: its percentage is known, so it can be shown at once
   const HOUSE_PERCENT = 20
@@ -361,7 +315,7 @@
   function refreshQuote() {
     const p = getPromo()
     const items = getCart().items
-    if (!p || !p.shopify || !items.length) return
+    if (!p || !items.length) return
     const key = quoteKey(p.code, items)
     if ((quote && quote.key === key) || quoting === key || quoteFailed === key) return
     quoting = key
@@ -380,7 +334,6 @@
   function getPromoState() {
     const p = getPromo()
     if (!p) return null
-    if (!p.shopify) return 'applied'
     const key = quoteKey(p.code, getCart().items)
     if (quote && quote.key === key) return quote.applicable ? 'applied' : 'not-applicable'
     return quoteFailed === key ? 'unknown' : 'checking'
@@ -391,8 +344,8 @@
     if (!p) return 0
     const state = getPromoState()
     if (state === 'not-applicable') return 0
-    if (p.shopify && state === 'applied' && quote.currency === currencyCode()) return Math.max(0, money2(getCartTotal() - quote.total))
-    // FIRST1000 while Shopify is answering, and the draft-order mode: the known percentage.
+    if (state === 'applied' && quote.currency === currencyCode()) return Math.max(0, money2(getCartTotal() - quote.total))
+    // FIRST1000 while Shopify is answering: the known percentage.
     return p.percent ? P_.codeDiscount(getCartTotal(), p.percent, currencyCode()) : 0
   }
   let promoMessage = ''
@@ -406,25 +359,19 @@
     code = String(code || '').trim()
     if (!code) { promoMessage = 'Enter a code.'; return }
     try {
-      const config = await getCheckoutConfig()
-      if (config.mode === 'storefront') {
-        const items = getCart().items.map(i => ({ id: i.id, quantity: i.quantity }))
-        expandList(extra || []).forEach(w => items.push({ id: w.product.id, quantity: w.quantity }))
-        if (!items.length) { promoMessage = 'Add an item first, then apply your code.'; return }
+      const items = getCart().items.map(i => ({ id: i.id, quantity: i.quantity }))
+      expandList(extra || []).forEach(w => items.push({ id: w.product.id, quantity: w.quantity }))
+      if (!items.length) { promoMessage = 'Add an item first, then apply your code.' }
+      else {
         const answer = await askShopify(code, items)
         if (answer.applicable) {
           promoMessage = ''
           quote = answer
           quoteFailed = ''
-          setPromo({ code: code.toUpperCase(), shopify: true, ...(isHouseCode(code) ? { percent: HOUSE_PERCENT } : {}) })
+          setPromo({ code: code.toUpperCase(), ...(isHouseCode(code) ? { percent: HOUSE_PERCENT } : {}) })
           return
         }
         promoMessage = 'That code is not valid for this cart.'
-      } else {
-        const res = await fetch('/api/promo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
-        const data = await res.json()
-        if (res.ok && data && data.valid) { promoMessage = ''; setPromo({ code: data.code, percent: data.percent }); return }
-        promoMessage = (data && data.message) || 'That code is not valid.'
       }
     } catch (_) {
       promoMessage = 'Could not check that code. Please try again.'

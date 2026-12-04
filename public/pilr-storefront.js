@@ -3,10 +3,9 @@
 ;(function (global) {
   var DOMAIN = 'pilr-2.myshopify.com'
   var TOKEN = '9396df79576b2d44b767b40cdd0ebe8d'   // public Storefront token of the "Pilr Headless" channel
-  var PATH = '/api/2025-10/graphql.json'
-  var API = 'https://' + DOMAIN + PATH   // direct to Shopify
-  var COOKIE_WAIT = 1000    // longest wait for the visitor cookies requested when the page loaded
-  var BACKUP_AFTER = 1500   // if our proxy has not answered by now, also ask Shopify directly
+  var API = 'https://' + DOMAIN + '/api/2025-10/graphql.json'
+  var COOKIE_WAIT = 1000    // longest wait for the visitor tokens requested when the page loaded
+  var RETRY_AFTER = 1200    // pause before the second try
   var TIMEOUT = 10000       // per request
 
   var LIVE_VARIANTS = { 'pill-pod': '51750564724961', 'hybrid-pod': '51750542541025', 'powder-pod': '51750522618081', 'travel-scooper': '51750588547297', 'single-lid': '51750601097441' }
@@ -45,51 +44,32 @@
     'lines(first: 20) { nodes { quantity attributes { key value } merchandise { ... on ProductVariant { id } } cost { subtotalAmount { amount currencyCode } totalAmount { amount } } discountAllocations { discountedAmount { amount } } } } ' +
     'cost { totalAmount { amount currencyCode } } } userErrors { message } } }'
 
-  // One request to one address. Rejects unless Shopify's answer to cartCreate comes back.
-  function post(url, body, fetcher, extra) {
+  // Cart requests go from the shopper's browser straight to Shopify, never through our own proxy: Shopify throttles
+  // carts created from the proxy's shared address.
+  async function post(body, fetcher, extra) {
     var abort = typeof AbortController === 'function' ? new AbortController() : null
     var timer = abort && setTimeout(function () { abort.abort() }, TIMEOUT)
     var headers = Object.assign({ 'Content-Type': 'application/json', 'X-Shopify-Storefront-Access-Token': TOKEN }, extra)
-    var answer = Promise.resolve()
-      .then(function () { return fetcher(url, { method: 'POST', headers: headers, body: body, signal: abort ? abort.signal : undefined }) })
-      .then(function (res) { return res.json() })
-      .finally(function () { if (timer) clearTimeout(timer) })
-    return { answer: answer, cancel: function () { if (abort) abort.abort() } }
+    try {
+      var res = await fetcher(API, { method: 'POST', headers: headers, body: body, signal: abort ? abort.signal : undefined })
+      return await res.json()
+    } finally { if (timer) clearTimeout(timer) }
   }
-  var usable = function (data) { return !!(data && data.data && data.data.cartCreate) }
+  var usable = function (data) { return !!(data && data.data && data.data.cartCreate && data.data.cartCreate.cart) }
+  var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
 
-  var proxyFailed = false   // for the rest of this page, go straight to Shopify
-
-  // Through our own proxy, so the cart belongs to the same visitor as the analytics (Shopify then puts the visitor
-  // tokens on the checkout address). The proxy is never required: if it fails, or is slow, Shopify is asked directly.
-  // Without window.PilrShopify (analytics off or not loaded) this is the direct request, as before.
+  // One retry when Shopify gives no cart (throttled, network). The visitor tokens keep the cart with the same visitor
+  // as the analytics; without window.PilrShopify (analytics off or not loaded) the request goes without them.
   async function send(body, fetcher) {
     var shop = global.PilrShopify
-    if (!shop || proxyFailed) return post(API, body, fetcher, shop && shop.headers()).answer
-    var cookiesOk = await Promise.race([shop.ready, new Promise(function (r) { setTimeout(r, COOKIE_WAIT, null) })])
-    if (cookiesOk === false) return post(API, body, fetcher).answer
-    return new Promise(function (resolve, reject) {
-      var done = false, backup = null
-      var proxy = post(PATH, body, fetcher, shop.headers())
-      var timer = setTimeout(startBackup, BACKUP_AFTER)
-      function finish(data, loser) { if (done) return; done = true; clearTimeout(timer); if (loser) loser.cancel(); resolve(data) }
-      function startBackup() {
-        if (done || backup) return
-        clearTimeout(timer)
-        backup = post(API, body, fetcher, shop.headers())
-        backup.answer.then(function (data) {
-          if (usable(data)) { if (!done) proxyFailed = true; return finish(data, proxy) }   // the proxy lost a 1.5 s head start
-          // Shopify answered without a cart: report that answer unless the proxy still does better.
-          proxy.answer.then(function (p) { finish(usable(p) ? p : data) }, function () { finish(data) })
-        }, function (err) {
-          proxy.answer.then(function (p) { if (usable(p)) finish(p); else if (!done) { done = true; reject(err) } }, function () { if (!done) { done = true; reject(err) } })
-        })
-      }
-      proxy.answer.then(function (data) {
-        if (usable(data)) return finish(data, backup)
-        proxyFailed = true; startBackup()
-      }, function () { if (!done) { proxyFailed = true; startBackup() } })
-    })
+    if (shop) await Promise.race([shop.ready, pause(COOKIE_WAIT)])
+    var extra = shop && shop.headers()
+    try {
+      var first = await post(body, fetcher, extra)
+      if (usable(first)) return first
+    } catch (_) {}
+    await pause(RETRY_AFTER)
+    return post(body, fetcher, extra)
   }
 
   async function createCart(opts, fetcher) {

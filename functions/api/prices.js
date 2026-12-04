@@ -1,5 +1,5 @@
 // GET /api/prices?country=CA -> Shopify's own local prices for that country, so the site shows exactly what checkout charges.
-import { getLocalPrices } from '../../netlify/functions/create-checkout.mjs'
+import { getLocalPrices } from '../../netlify/functions/local-prices.mjs'
 
 export async function onRequest({ request, env }) {
   globalThis.__ENV = env

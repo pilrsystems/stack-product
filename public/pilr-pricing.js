@@ -1,6 +1,5 @@
 // The ONE place for pod prices, tiers, free gifts and rounding. Used by the cart, the product pages, Build Your
-// System and the draft-order fallback (netlify/functions/create-checkout.mjs). The tier percentages must match
-// Shopify's automatic discounts, which do the real pricing at checkout.
+// System. The tier percentages must match Shopify's automatic discounts, which do the real pricing at checkout.
 ;(function (global) {
   var POD_IDS = ['pill-pod', 'hybrid-pod', 'powder-pod']
   var USD = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32, scooper: 11, lid: 9 }

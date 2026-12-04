@@ -11,7 +11,7 @@
    response. Newer versions need Shopify's consent script or the retired cookies, so test before upgrading.
 
    pilr-cart.js reports events by pushing to window.pilrShopifyQueue. pilr-storefront.js uses window.PilrShopify
-   to send the cart through the proxy.
+   to put the visitor tokens on the cart request.
 ──────────────────────────────────────────────── */
 import { sendShopifyAnalytics, getClientBrowserParameters, getTrackingValues, AnalyticsEventName } from '@shopify/hydrogen-react'
 

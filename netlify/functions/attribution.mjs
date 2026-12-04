@@ -1,4 +1,4 @@
-// Reads the cookie written by src/attribution.js and turns it into draft-order customAttributes.
+// Reads the cookie written by src/attribution.js and turns it into cart attributes.
 // The cookie comes from the browser, so only these keys are taken, as short text. Empty ones are skipped.
 const COOKIE = 'pilr_attribution'
 const KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'referrer', 'landing_page']
