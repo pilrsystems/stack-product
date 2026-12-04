@@ -1,7 +1,12 @@
 /* ─────────────────────────────────────────────
-   Free-gift stock for orders from Shopify's own checkout.
+   Free gifts on orders from Shopify's own checkout.
 
-   The free lid and scooper are not order lines there, so Shopify does not move their stock. Shopify calls this
+   Orders with GIFT LINES (hidden one-item bundles around the real lid and scooper): Shopify moves the stock itself,
+   so this only checks the number of gifts. More than the pods on the order allow: the order is tagged
+   gift-over-limit and its fulfillment is held (tag gift-held, or gift-hold-failed if the app may not hold).
+
+   Orders WITHOUT gift lines (placed before the gift lines, or from a page loaded before them): the gifts are only
+   implied, so Shopify does not move their stock. Shopify calls this
    (webhooks: order creation, cancellation, edit, refund create) and it adjusts the stock to match the order:
      lids    = 1 per 3 pods, rounded up
      scooper = 1 if there is any Powder Pod (never more than 1)        (the rule: public/pilr-pricing.js gifts())
@@ -21,7 +26,7 @@
      SHOPIFY_WEBHOOK_SECRET   signing key from Shopify admin > Settings > Notifications > Webhooks
      GIFT_INVENTORY=on        required on the live site (set at the switch). Previews are always on, TEST pods only.
      SHOPIFY_STORE_DOMAIN, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET   app scopes: read_orders, write_orders,
-                              read_products, write_inventory
+                              read_products, write_inventory, read_ and write_merchant_managed_fulfillment_orders
 ──────────────────────────────────────────────── */
 import '../../public/pilr-pricing.js'
 import '../../public/pilr-storefront.js'   // isTestHost and the variant ids
@@ -75,21 +80,71 @@ export function podsOnOrder(order, variants) {
   return qty
 }
 
-// Live: only orders from Shopify's checkout placed through the site. Draft orders already carry the gifts as lines.
+const giftKinds = () => Object.fromEntries(Object.entries(globalThis.PilrStorefront.GIFT_VARIANTS).map(([kind, id]) => [gid('ProductVariant', id), kind]))
+const giftKind = (line, kinds) => kinds[line.lineItemGroup && line.lineItemGroup.variantId] || kinds[line.variant && line.variant.id]
+
+export function hasGiftLines(order) {
+  const kinds = giftKinds()
+  return (order.customAttributes || []).some((a) => a.key === 'pilr_gifts') || order.lineItems.nodes.some((l) => giftKind(l, kinds))
+}
+
+// Gift units on the order next to what its pods allow, counting what is on the order now (after any edit).
+export function giftExcess(order, variants) {
+  const P = globalThis.PilrPricing, kinds = giftKinds()
+  const idOf = Object.fromEntries(P.POD_IDS.map((id) => [gid('ProductVariant', variants[id]), id]))
+  const found = { lid: 0, scooper: 0 }, qty = {}
+  for (const line of order.lineItems.nodes) {
+    const n = line.currentQuantity ?? line.quantity
+    const kind = giftKind(line, kinds)
+    const pod = line.variant && idOf[line.variant.id]
+    if (kind) found[kind] += n
+    else if (pod) qty[pod] = (qty[pod] || 0) + n
+  }
+  const allowed = P.gifts(qty)
+  return { found, allowed, over: found.lid > allowed.lid || found.scooper > allowed.scooper }
+}
+
+const addTags = (api, id, tags) => api(`mutation Tag($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }`, { id, tags })
+
+// Tags and holds an order with too many free gifts. Nothing else on the order is changed. A hold that staff have
+// released is not put back (tag gift-held).
+export async function guardGifts(api, order, variants) {
+  const result = giftExcess(order, variants)
+  if (!result.over || (order.tags || []).includes('gift-held')) return result
+  await addTags(api, order.id, ['gift-over-limit'])
+  try {
+    const data = await api(`query Holds($id: ID!) { order(id: $id) { fulfillmentOrders(first: 20) { nodes { id status } } } }`, { id: order.id })
+    for (const fo of data.order.fulfillmentOrders.nodes.filter((f) => f.status === 'OPEN')) {
+      const held = await api(`mutation Hold($id: ID!, $hold: FulfillmentOrderHoldInput!) { fulfillmentOrderHold(id: $id, fulfillmentHold: $hold) { userErrors { message } } }`,
+        { id: fo.id, hold: { reason: 'OTHER', reasonNotes: `Too many free gifts: ${result.found.lid} lids (allowed ${result.allowed.lid}), ${result.found.scooper} scoopers (allowed ${result.allowed.scooper})` } })
+      const errors = held.fulfillmentOrderHold.userErrors
+      if (errors.length) throw new Error(errors.map((e) => e.message).join('; '))
+    }
+  } catch (err) {
+    if (!/ACCESS_DENIED|access denied/i.test(err.message)) throw err   // anything temporary: Shopify retries
+    console.error('gift hold not permitted', order.name, err.message)
+    await addTags(api, order.id, ['gift-hold-failed'])
+    return { ...result, held: false }
+  }
+  await addTags(api, order.id, ['gift-held'])
+  return { ...result, held: true }
+}
+
+// Gift stock moved here (orders without gift lines). Live: only orders from Shopify's checkout placed through the site. Draft orders already carry the gifts as lines.
 // Preview: orders with TEST pods and no real pod (draft orders allowed, so test orders can be made in the admin).
 export function isEligible(order, variants, isTest) {
   const P = globalThis.PilrPricing, S = globalThis.PilrStorefront
   const idsIn = (set) => P.POD_IDS.map((id) => gid('ProductVariant', set[id]))
   const has = (set) => order.lineItems.nodes.some((l) => l.variant && idsIn(set).includes(l.variant.id))
-  if (!has(variants)) return false
+  if (!has(variants) || hasGiftLines(order)) return false
   if (isTest) return !has(S.variantsFor('pilrsystems.com'))
   return order.sourceName !== 'shopify_draft_order' && (order.customAttributes || []).some((a) => a.key === 'preorder')
 }
 
-const ORDER_QUERY = `query GiftOrder($id: ID!, $key: String!) { order(id: $id) { id name sourceName cancelledAt
+const ORDER_QUERY = `query GiftOrder($id: ID!, $key: String!) { order(id: $id) { id name sourceName cancelledAt tags
   events(first: 100, reverse: true) { nodes { createdAt ... on BasicEvent { action } } } customAttributes { key value }
   ledger: metafield(namespace: "pilr", key: $key) { value compareDigest }
-  lineItems(first: 100) { nodes { id quantity variant { id } } }
+  lineItems(first: 100) { nodes { id quantity currentQuantity variant { id } lineItemGroup { variantId } } }
   refunds(first: 50) { createdAt refundLineItems(first: 100) { nodes { quantity restockType lineItem { id } } } } } }`
 
 async function saveLedger(api, orderId, key, ledger, compareDigest) {
@@ -117,6 +172,10 @@ export async function syncGiftStock(api, orderId, { variants, gifts, ledgerKey, 
     if (!order) throw new Error('order not found')
     let ledger = order.ledger ? JSON.parse(order.ledger.value) : null
     let digest = order.ledger ? order.ledger.compareDigest : null
+    if (!ledger && hasGiftLines(order)) {
+      if (isTest || order.cancelledAt) return { order: order.name, skipped: 'gift lines: Shopify moves the stock', changes }
+      return { order: order.name, skipped: 'gift lines: Shopify moves the stock', guard: await guardGifts(api, order, variants), changes }
+    }
     if (!ledger && !isEligible(order, variants, isTest)) return { skipped: 'not a gift order', changes }
 
     if (!ledger || !ledger.pending) {

@@ -142,4 +142,43 @@ await test('bad signature refused', async () => {
   const s = shop(S.variantsFor('localhost'))
   assert.equal((await send(s, 'orders/create', PREVIEW, env, 'wrong')).status, 401); assert.equal(s.log.length, 0)
 })
+// ── orders that carry their gifts as lines ──
+function giftOrder(pods, lids, scoopers, extra = {}) {
+  const V = S.variantsFor('pilrsystems.com'), s = shop(V, extra)
+  const gift = (id, kind, real, n) => ({ id, quantity: n, currentQuantity: n, variant: { id: 'gid://shopify/ProductVariant/' + real }, lineItemGroup: { variantId: 'gid://shopify/ProductVariant/' + S.GIFT_VARIANTS[kind] } })
+  s.order.lineItems.nodes = [
+    ...(pods ? [{ id: 'p', quantity: pods, currentQuantity: pods, variant: { id: 'gid://shopify/ProductVariant/' + V['powder-pod'] } }] : []),
+    ...(lids ? [gift('l', 'lid', V['single-lid'], lids)] : []), ...(scoopers ? [gift('s', 'scooper', V['travel-scooper'], scoopers)] : []),
+  ]
+  s.tags = []; s.holds = []
+  const base = s.api
+  s.api = async (q, v) => {
+    if (q.includes('tagsAdd')) { s.tags.push(...v.tags); s.order.tags = [...s.tags]; return { tagsAdd: { userErrors: [] } } }
+    if (q.includes('query Holds')) { if (s.denied) throw new Error('Shopify: ACCESS_DENIED'); return { order: { fulfillmentOrders: { nodes: [{ id: 'f1', status: 'OPEN' }] } } } }
+    if (q.includes('fulfillmentOrderHold')) { s.holds.push(v.id); return { fulfillmentOrderHold: { userErrors: [] } } }
+    return base(q, v)
+  }
+  return s
+}
+const live = { ...env, GIFT_INVENTORY: 'on' }
+await test('gift lines: allowed number moves no stock, no tag, no hold', async () => {
+  for (const [pods, lids, scoopers] of [[1, 1, 1], [3, 1, 1], [4, 2, 1], [7, 3, 1]]) {
+    const s = giftOrder(pods, lids, scoopers)
+    for (const topic of ['orders/create', 'orders/cancelled', 'refunds/create']) await send(s, topic, LIVE, live)
+    is(s, 100, 100); assert.deepEqual([s.tags, s.holds], [[], []])
+  }
+})
+await test('gift lines: too many gifts, or gifts without pods, are tagged and held once', async () => {
+  for (const [pods, lids, scoopers] of [[3, 2, 1], [1, 1, 2], [0, 1, 0], [0, 0, 1]]) {
+    const s = giftOrder(pods, lids, scoopers)
+    await send(s, 'orders/create', LIVE, live); await send(s, 'orders/edited', LIVE, live)
+    is(s, 100, 100); assert.deepEqual([s.tags, s.holds], [['gift-over-limit', 'gift-held'], ['f1']])
+  }
+})
+await test('gift lines: without the hold permission the order is still tagged and the webhook succeeds', async () => {
+  const s = giftOrder(1, 5, 1); s.denied = true
+  const res = await send(s, 'orders/create', LIVE, live)
+  assert.equal(res.status, 200); assert.deepEqual(s.tags, ['gift-over-limit', 'gift-hold-failed'])
+})
+
 console.log(t, 'tests passed')

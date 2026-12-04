@@ -7,8 +7,8 @@
   const STORAGE_KEY = 'pilr_cart'
 
   // Prices, tiers, free gifts and rounding all come from pilr-pricing.js.
-  // The cart stores only things the shopper buys. The free lid and scooper are worked out from the pods and only
-  // displayed (they are not Shopify products); checkout receives them as a note on the pod lines.
+  // The cart stores only things the shopper buys. The free lid and scooper are worked out from the pods; checkout
+  // adds them as $0 gift lines (pilr-storefront.js).
   // The Full Stack is not a cart item: adding it adds one of each pod, which the 3-pod tier prices at $68.
   const P_ = global.PilrPricing
   const POD_PRODUCT = {
@@ -205,9 +205,11 @@
       const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
       if (refused) { reset(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return }
       const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
+      // A code that cannot be combined with other discounts can push out the free-gift discount.
+      if (promo && !check.giftsFree) { reset(); setPromo(null); alert('That promo code cannot be combined with your free gifts. It has been removed.'); return }
       // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
       const comparable = !promo || isHouseCode(promo.code)
-      if (!check.complete || (comparable && check.shopify > check.expected + 0.001)) throw new Error('cart does not match: ' + JSON.stringify(check))
+      if (!check.complete || !check.giftsFree || (comparable && check.shopify > check.expected + 0.001)) throw new Error('cart does not match: ' + JSON.stringify(check))
       trackClarityCheckout()
       global.location.href = made.cart.checkoutUrl
     } catch (err) {
@@ -308,7 +310,7 @@
     const made = await S.createCart({ items, variants, code, country: countryCode() })
     const found = made.cart.discountCodes.find(d => d.code.toUpperCase() === code.toUpperCase())
     const check = S.compare(made.cart, made.input, variants)
-    return { key: quoteKey(code, items), applicable: !!(found && found.applicable), total: check.shopify, currency: check.currency }
+    return { key: quoteKey(code, items), applicable: !!(found && found.applicable) && check.giftsFree, total: check.shopify, currency: check.currency }
   }
 
   // Asks again whenever the cart, country or code has changed since Shopify's last answer.

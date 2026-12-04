@@ -44,10 +44,6 @@
     var count = POD_IDS.reduce(function (n, id) { return n + (qty[id] || 0) }, 0)
     return { lid: Math.ceil(count / 3), scooper: qty['powder-pod'] > 0 ? 1 : 0 }
   }
-  // The note on the order, e.g. "2 free lids + 1 free scooper" ('' when nothing is free).
-  function includesText(g) {
-    return [g.lid ? g.lid + ' free lid' + (g.lid > 1 ? 's' : '') : '', g.scooper ? g.scooper + ' free scooper' : ''].filter(Boolean).join(' + ')
-  }
 
-  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, gifts: gifts, includesText: includesText }
+  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, gifts: gifts }
 })(typeof window !== 'undefined' ? window : globalThis)

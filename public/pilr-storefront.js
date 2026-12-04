@@ -11,29 +11,31 @@
   var LIVE_VARIANTS = { 'pill-pod': '51750564724961', 'hybrid-pod': '51750542541025', 'powder-pod': '51750522618081', 'travel-scooper': '51750588547297', 'single-lid': '51750601097441' }
   // Preview and local copies sell the hidden TEST pods (the paid scooper and lid have no test copy).
   var TEST_VARIANTS = { 'pill-pod': '51849159311585', 'hybrid-pod': '51849159344353', 'powder-pod': '51849159377121', 'travel-scooper': '51750588547297', 'single-lid': '51750601097441' }
+  // The free lid and scooper are real order lines: hidden one-item Shopify bundles around the real Single Lid and
+  // Travel Scooper (so Shopify takes them from the real stock), taken to $0 by the automatic discount
+  // "Free gift with pre-order". Published to this channel only.
+  var GIFT_VARIANTS = { lid: '51948626641121', scooper: '51948626673889' }
   // Only branch previews and localhost are "test". Every other address sells the real products.
   function isTestHost(host) { return /\.stack-product-dpu\.pages\.dev$/.test(host) || host === 'localhost' || host === '127.0.0.1' }
   function variantsFor(host) { return isTestHost(host) ? TEST_VARIANTS : LIVE_VARIANTS }
 
-  // items: the site cart [{ id, quantity }]. Pod lines first. ONE pod line carries the free-gift note for the whole
-  // order. Shopify lists lines newest first, so the last pod line sent is the first one shown.
-  // A paid add-on (travel-scooper, single-lid, or a later "+$11 scooper" checkbox) is just another item.
+  // items: the site cart [{ id, quantity }]. Shopify lists lines newest first, so the gifts are sent first to be shown
+  // last. A paid add-on (travel-scooper, single-lid) is just another item, separate from the free one.
   function buildInput(opts) {
     var P = global.PilrPricing
     var variants = opts.variants
     var qty = {}
     opts.items.forEach(function (i) { if (variants[i.id] && i.quantity > 0) qty[i.id] = (qty[i.id] || 0) + i.quantity })
-    var note = P.includesText(P.gifts(qty))
-    var noteOn = P.POD_IDS.filter(function (id) { return variants[id] && qty[id] }).pop()
-    var lines = Object.keys(variants).filter(function (id) { return qty[id] }).map(function (id) {
-      var line = { merchandiseId: 'gid://shopify/ProductVariant/' + variants[id], quantity: qty[id] }
-      if (note && id === noteOn) line.attributes = [{ key: 'Order includes', value: note }]
-      return line
-    })
+    var line = function (variant, quantity) { return { merchandiseId: 'gid://shopify/ProductVariant/' + variant, quantity: quantity } }
+    var earned = P.gifts(qty)
+    var gifts = ['scooper', 'lid'].filter(function (k) { return earned[k] > 0 }).map(function (k) { return line(GIFT_VARIANTS[k], earned[k]) })
+    var lines = gifts.concat(Object.keys(variants).filter(function (id) { return qty[id] }).map(function (id) { return line(variants[id], qty[id]) }))
+    // pilr_gifts tells the gift webhook that this order carries its gifts as lines, so it must not move their stock.
+    var own = [{ key: 'preorder', value: 'yes' }].concat(gifts.length ? [{ key: 'pilr_gifts', value: 'lines' }] : [])
     return {
       lines: lines,
       discountCodes: opts.code ? [opts.code] : [],
-      attributes: [{ key: 'preorder', value: 'yes' }].concat(opts.attributes || []),
+      attributes: own.concat(opts.attributes || []),
       note: 'Pre-order placed on the pilr site',
       buyerIdentity: opts.country ? { countryCode: opts.country } : undefined,
     }
@@ -41,7 +43,7 @@
 
   var MUTATION = 'mutation Create($input: CartInput!) { cartCreate(input: $input) { cart { checkoutUrl discountCodes { code applicable } ' +
     'discountAllocations { discountedAmount { amount } } ' +
-    'lines(first: 20) { nodes { quantity attributes { key value } merchandise { ... on ProductVariant { id } } cost { subtotalAmount { amount currencyCode } totalAmount { amount } } discountAllocations { discountedAmount { amount } } } } ' +
+    'lines(first: 20) { nodes { quantity merchandise { ... on ProductVariant { id } } cost { subtotalAmount { amount currencyCode } totalAmount { amount } } discountAllocations { discountedAmount { amount } } } } ' +
     'cost { totalAmount { amount currencyCode } } } userErrors { message } } }'
 
   // Cart requests go from the shopper's browser straight to Shopify, never through our own proxy: Shopify throttles
@@ -86,13 +88,15 @@
     var P = global.PilrPricing
     var idOf = {}
     Object.keys(variants).forEach(function (id) { idOf['gid://shopify/ProductVariant/' + variants[id]] = id })
-    var qty = {}, unit = {}, shopify = 0, others = 0, currency = 'USD', got = 0
+    var giftIds = Object.keys(GIFT_VARIANTS).map(function (k) { return 'gid://shopify/ProductVariant/' + GIFT_VARIANTS[k] })
+    var qty = {}, unit = {}, shopify = 0, others = 0, currency = 'USD', got = 0, giftsFree = true
     cart.lines.nodes.forEach(function (l) {
       var id = idOf[l.merchandise.id]
       currency = l.cost.subtotalAmount.currencyCode
       got += l.quantity
       shopify += Number(l.cost.totalAmount.amount)
-      if (P.POD_IDS.indexOf(id) !== -1) { qty[id] = (qty[id] || 0) + l.quantity; unit[id] = Number(l.cost.subtotalAmount.amount) / l.quantity }
+      if (giftIds.indexOf(l.merchandise.id) !== -1) { if (Number(l.cost.totalAmount.amount) > 0) giftsFree = false }
+      else if (P.POD_IDS.indexOf(id) !== -1) { qty[id] = (qty[id] || 0) + l.quantity; unit[id] = Number(l.cost.subtotalAmount.amount) / l.quantity }
       else others += Number(l.cost.subtotalAmount.amount)
     })
     cart.discountAllocations.forEach(function (a) { shopify -= Number(a.discountedAmount.amount) })
@@ -102,8 +106,8 @@
     var expected = subtotal - (promoPercent ? P.codeDiscount(subtotal, promoPercent, currency) : 0)
     var wanted = input.lines.reduce(function (n, l) { return n + l.quantity }, 0)
     var round = function (n) { return Math.round(n * 100) / 100 }
-    return { currency: currency, shopify: round(shopify), expected: round(expected), complete: got === wanted }
+    return { currency: currency, shopify: round(shopify), expected: round(expected), complete: got === wanted, giftsFree: giftsFree }
   }
 
-  global.PilrStorefront = { isTestHost: isTestHost, variantsFor: variantsFor, buildInput: buildInput, createCart: createCart, compare: compare }
+  global.PilrStorefront = { isTestHost: isTestHost, variantsFor: variantsFor, GIFT_VARIANTS: GIFT_VARIANTS, buildInput: buildInput, createCart: createCart, compare: compare }
 })(typeof window !== 'undefined' ? window : globalThis)
