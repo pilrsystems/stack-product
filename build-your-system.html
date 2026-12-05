@@ -385,43 +385,14 @@
     })
     navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu))
   </script>
-  <script src="./pilr-pricing.js?v=20261203b"></script>
+  <script src="./pilr-pricing.js?v=20261204a"></script>
   <script src="./pilr-storefront.js?v=20261203c"></script>
-  <script src="./pilr-cart.js?v=20261203b"></script>
-  <script src="./pilr-offer.js?v=20261129c"></script>
+  <script src="./pilr-cart.js?v=20261204a"></script>
+  <script src="./pilr-offer.js?v=20261204a"></script>
   <script type="module" src="/src/system-builder.js"></script>
   <script type="module" src="/src/shopify.js"></script>
 
-  <!-- Email popup -->
-  <div class="popup-overlay" id="bys-popup-overlay" role="dialog" aria-modal="true">
-    <div class="popup-card">
-      <button class="popup-close" id="bys-popup-close" aria-label="Close">&#x2715;</button>
-      <div class="popup-content">
-        <img width="317" height="217" src="./images/logov3-cropped.png" alt="pilr" class="popup-logo" loading="lazy" decoding="async" />
-        <div class="popup-eyebrow">Early Access Offer</div>
-        <h2 class="popup-headline">You've got<br><strong>10% off</strong></h2>
-        <p class="popup-sub">Sign up to get early access and 10% off your first order.</p>
-        <form class="popup-form" id="bys-popup-form">
-          <input type="email" placeholder="your@email.com" required />
-          <button type="submit" class="btn">Notify Me</button>
-        </form>
-        <p class="signup-legal">By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>
-        <button class="popup-skip" id="bys-popup-skip">No thanks</button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    function showBysPopup() {
-      document.getElementById('bys-popup-overlay').classList.add('visible')
-    }
-    function hideBysPopup() {
-      document.getElementById('bys-popup-overlay').classList.remove('visible')
-    }
-
-    // Only the summary "Get Early Access" button triggers the popup
-    document.querySelectorAll('.js-early-access').forEach(btn => btn.addEventListener('click', showBysPopup))
-
     // ── Build Your System / Edit Your System panels ──────────────
     // Both panels are always visible now (left/right of the centered
     // canvas), so there's no open/collapse state to manage — just a
@@ -436,32 +407,6 @@
     window.showBysSelector = function() {
       buildPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     }
-
-    document.getElementById('bys-popup-close').addEventListener('click', hideBysPopup)
-    document.getElementById('bys-popup-skip').addEventListener('click', hideBysPopup)
-    document.getElementById('bys-popup-overlay').addEventListener('click', e => {
-      if (e.target === document.getElementById('bys-popup-overlay')) hideBysPopup()
-    })
-
-    document.getElementById('bys-popup-form').addEventListener('submit', async e => {
-      e.preventDefault()
-      const email = e.target.querySelector('input[type="email"]').value.trim()
-      const btn   = e.target.querySelector('button[type="submit"]')
-      btn.disabled = true
-      btn.textContent = 'Saving…'
-      try {
-        await Promise.all([
-          window.subscribeEmail?.(email),
-          window.subscribeEmailToKlaviyo?.(email),
-        ])
-        window._learnq = window._learnq || []
-        window._learnq.push(['identify', { '$email': email }])
-      } catch (err) {
-        console.warn('[Popup] subscribe error:', err)
-      }
-      e.target.innerHTML = '<p class="form-success" style="color:var(--text);text-align:center">You\'re on the list. Talk soon.</p>'
-      setTimeout(hideBysPopup, 2200)
-    })
   </script>
 
   <script>

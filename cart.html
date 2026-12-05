@@ -444,7 +444,7 @@
           <button class="cart-checkout-btn" id="cart-checkout-btn">Proceed to Checkout</button>
           <p class="cart-refund-note">Pre-orders can be cancelled anytime before they ship for a full refund. <a href="/pre-order-refund-policy" target="_blank" rel="noopener">Pre-order refund policy</a></p>
           <a href="/catalog" class="cart-continue-link">Continue Shopping</a>
-          <p class="cart-shipping-note"><strong>Free shipping</strong> on all US pre-orders. International shipping is calculated at checkout.</p>
+          <p class="cart-shipping-note"><strong>Free shipping</strong> <s class="usd-only">{{pi.shippingValue}}</s> on all US pre-orders. International shipping is calculated at checkout.</p>
         </div>
       </div>
 
@@ -465,9 +465,9 @@
   <!-- FOOTER TOP -->
   <!--@include partials/footer.html-->
 
-  <script src="./pilr-pricing.js?v=20261203b"></script>
+  <script src="./pilr-pricing.js?v=20261204a"></script>
   <script src="./pilr-storefront.js?v=20261203c"></script>
-  <script src="./pilr-cart.js?v=20261203b"></script>
+  <script src="./pilr-cart.js?v=20261204a"></script>
   <script>
     // ── Nav dropdown ──────────────────────────────────────────────────
     const shopAllLi    = document.querySelector('.nav-has-dropdown')

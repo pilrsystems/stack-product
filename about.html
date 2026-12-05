@@ -384,45 +384,12 @@
 
   </main>
 
-  <!-- DISCOUNT POPUP -->
-  <div class="popup-overlay" id="popup-overlay" role="dialog" aria-modal="true" aria-label="Early access offer">
-    <div class="popup-card">
-      <button class="popup-close" id="popup-close" aria-label="Close">&#x2715;</button>
-
-      <div class="popup-side popup-side-left">
-        <img width="852" height="853" loading="lazy" decoding="async" src="./images/about_images/sec2-r.webp" alt="" />
-      </div>
-
-      <div class="popup-content">
-        <img width="317" height="217" loading="lazy" decoding="async" src="./images/logov3-cropped.png" alt="pilr" class="popup-logo" />
-        <div class="popup-eyebrow">Early Access Offer</div>
-        <h2 class="popup-headline">You've got<br><strong>10% off</strong></h2>
-        <p class="popup-sub">Sign up to receive 10% off when we launch — be the first to know.</p>
-        <form class="popup-form" id="popup-form">
-          <input type="email" placeholder="your@email.com" required />
-          <button type="submit" class="btn">Notify Me</button>
-        </form>
-        <div class="popup-consent-row">
-          <input type="checkbox" id="popup-consent" name="popup-consent" />
-          <label for="popup-consent">I agree to receive marketing emails and accept the <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</label>
-        </div>
-        <div class="popup-consent-error" id="popup-consent-error">Please accept the Privacy Policy to continue.</div>
-        <p class="popup-consent-disclosure">We collect your email to manage our mailing list and send promotions if you opt in. See our <a href="/privacy-policy" target="_blank">Privacy Policy</a> and <a href="/terms-of-service" target="_blank">Terms of Service</a>.</p>
-        <button class="popup-skip" id="popup-skip">No thanks</button>
-      </div>
-
-      <div class="popup-side popup-side-right">
-        <img width="512" height="687" loading="lazy" decoding="async" src="./images/about_images/sec3-r.webp" alt="" />
-      </div>
-    </div>
-  </div>
-
   <!-- FOOTER TOP (dark) -->
   <!--@include partials/footer.html-->
 
-  <script src="./pilr-pricing.js?v=20261203b"></script>
+  <script src="./pilr-pricing.js?v=20261204a"></script>
   <script src="./pilr-storefront.js?v=20261203c"></script>
-  <script src="./pilr-cart.js?v=20261203b"></script>
+  <script src="./pilr-cart.js?v=20261204a"></script>
   <script>
     const shopAllLi    = document.querySelector('.nav-has-dropdown')
     const shopDropdown = document.querySelector('.nav-dropdown')
@@ -532,43 +499,6 @@
       }
       showWaitlistPhoneStep()
     })
-
-    // ── Discount popup ─────────────────────────────────────────────
-    ;(function() {
-      if (sessionStorage.getItem('popup_seen')) return
-      const popupOverlay  = document.getElementById('popup-overlay')
-      const popupClose    = document.getElementById('popup-close')
-      const popupSkip     = document.getElementById('popup-skip')
-      const popupForm     = document.getElementById('popup-form')
-      const popupConsent  = document.getElementById('popup-consent')
-      const popupConsentErr = document.getElementById('popup-consent-error')
-
-      function showPopup() { popupOverlay.classList.add('visible'); sessionStorage.setItem('popup_seen', '1') }
-      function hidePopup() { popupOverlay.classList.remove('visible') }
-
-      setTimeout(showPopup, 6000)
-      popupClose.addEventListener('click', hidePopup)
-      popupSkip.addEventListener('click', hidePopup)
-      popupOverlay.addEventListener('click', e => { if (e.target === popupOverlay) hidePopup() })
-
-      popupConsent.addEventListener('change', () => {
-        if (popupConsent.checked) popupConsentErr.classList.remove('visible')
-      })
-
-      popupForm.addEventListener('submit', e => {
-        e.preventDefault()
-        if (!popupConsent.checked) {
-          popupConsentErr.classList.add('visible')
-          popupConsent.focus()
-          return
-        }
-        popupConsentErr.classList.remove('visible')
-        const email = popupForm.querySelector('input[type="email"]').value.trim()
-        logConsent(email, 'discount_popup')
-        popupForm.innerHTML = '<p class="popup-thanks">You\'re on the list. Talk soon.</p>'
-        setTimeout(hidePopup, 2200)
-      })
-    })()
 
     const nav = document.querySelector('.nav')
     let lastY = 0

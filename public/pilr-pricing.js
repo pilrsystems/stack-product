@@ -3,6 +3,7 @@
 ;(function (global) {
   var POD_IDS = ['pill-pod', 'hybrid-pod', 'powder-pod']
   var USD = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32, scooper: 11, lid: 9 }
+  var SHIPPING_VALUE = 8   // what free shipping is shown as worth ("$8" struck through); the one place to change it
   var TIER_PERCENT = [0, 0, 10, 19.07, 22, 25, 28]   // by total pods, 6+ capped; 19.07 makes one of each exactly $68.00
 
   function percentFor(pods) { return TIER_PERCENT[Math.min(pods, TIER_PERCENT.length - 1)] }
@@ -45,5 +46,5 @@
     return { lid: Math.ceil(count / 3), scooper: qty['powder-pod'] > 0 ? 1 : 0 }
   }
 
-  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, gifts: gifts }
+  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, SHIPPING_VALUE: SHIPPING_VALUE, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, gifts: gifts }
 })(typeof window !== 'undefined' ? window : globalThis)

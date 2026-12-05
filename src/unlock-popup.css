@@ -1,0 +1,100 @@
+/* The unlock popup (src/unlock-popup.js). The whole screen, on phones and desktop alike. */
+html.up-open, html.up-open body { overflow: hidden; }
+
+.up { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 1100; background: #6B7F91; color: #fff; text-align: center; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; animation: up-in 0.3s ease; }
+@keyframes up-in { from { opacity: 0; } }
+.up *, .up *::before, .up *::after { box-sizing: border-box; }
+.up [hidden] { display: none !important; }
+
+.up-card { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; outline: none; background: linear-gradient(180deg, #6B7F91 0%, #818E99 35%, #A1A7AD 68%, #C6CBCF 100%);
+  padding: calc(env(safe-area-inset-top, 0px) + 56px) calc(env(safe-area-inset-right, 0px) + 20px) calc(env(safe-area-inset-bottom, 0px) + 20px) calc(env(safe-area-inset-left, 0px) + 20px); }
+.up-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px); width: 44px; height: 44px; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: #fff; cursor: pointer; z-index: 2; }
+.up-x svg { width: 20px; height: 20px; }
+.up-logo { display: block; height: 32px; width: auto; flex: none; margin: 4px 0 30px; filter: brightness(0) invert(1); }
+.up-screen { width: 100%; max-width: 400px; flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; }
+
+.up p, .up h2, .up ul { margin: 0; padding: 0; }
+.up .up-label { font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #fff; margin-bottom: 14px; }
+.up .up-title { font-size: min(32px, 8.4vw); line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; color: #fff; white-space: nowrap; }
+.up .up-title--offer { font-size: min(46px, 12vw); }
+.up .up-title--done { margin-top: 24px; }
+.up .up-title--done + .up-line { margin-top: 20px; line-height: 1.6; }
+.up .up-title--caps { font-size: min(28px, 7.2vw); text-transform: uppercase; }
+.up .up-line { font-size: 15px; line-height: 1.45; margin-top: 12px; color: #fff; }
+
+.up-form { width: 100%; display: flex; flex-direction: column; gap: 14px; margin: 28px 0 0; }
+.up .up-input { display: block; width: 100%; height: 54px; flex: none; margin: 0; padding: 0 16px; font: inherit; font-size: 16px; color: #5e6e7a; background: #fff; border: 1px solid #fff; border-radius: 2px; -webkit-appearance: none; appearance: none; outline: none; }
+.up .up-input::placeholder { color: rgba(94, 110, 122, 0.55); }
+.up .up-input:focus { border-color: #46545e; }
+.up .up-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 54px; flex: none; margin: 0; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; color: #fff; background: #46545e; border: 0; border-radius: 2px; cursor: pointer; }
+.up .up-btn:hover { background: #3a464f; }
+.up .up-btn:disabled { opacity: 0.7; cursor: default; }
+.up .up-continue { margin-top: 44px; }
+.up .up-error { font-size: 13px; font-weight: 700; color: #fff; margin: -4px 0; }
+.up button:focus-visible, .up a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.up select:focus-visible { outline: 2px solid #46545e; outline-offset: -2px; }
+
+/* The product shot (cut out, no background) floats in whatever height is left under the form, whole on any phone. */
+.up-photo { --gap: clamp(24px, 4.5dvh, 48px); position: relative; width: 100%; flex: 1 0 0; min-height: 170px; }
+.up-photo img { position: absolute; top: var(--gap); left: 0; display: block; width: 100%; height: calc(100% - var(--gap)); object-fit: contain; }
+.up-photo--float img { max-height: 255px; filter: drop-shadow(0 14px 14px rgba(35, 45, 55, 0.32)); }
+/* The suitcase shot is cut off at the bottom by design, so it stands on the popup's bottom edge. */
+.up-photo--floor { --gap: clamp(16px, 3dvh, 32px); margin-bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 20px)); }
+.up-photo--floor img { top: auto; bottom: 0; max-height: 480px; object-position: center bottom; }
+
+.up .up-chip { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; margin-bottom: 22px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: #E4EDE2; color: #4A6B4F; border-radius: 2px; }   /* the product pages' green pill */
+.up-chip svg { width: 14px; height: 14px; }
+.up .up-rows { list-style: none; align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin: 24px 16px 0; }   /* a little narrower than the field and button */
+.up .up-row { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; margin: 0; background: rgba(255, 255, 255, 0.18); border-radius: 2px; font-size: 14px; text-align: left; }
+.up-row-icon { width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; }
+.up-row-icon svg { width: 26px; height: 26px; }
+.up-row-icon img { width: 32px; height: auto; }
+.up-row-name { font-weight: 700; white-space: nowrap; }
+.up-row-price { margin-left: auto; white-space: nowrap; font-size: 13px; }
+.up-row-price s { opacity: 0.8; margin-right: 6px; }
+.up-row-price b { letter-spacing: 0.04em; }
+.up-rows + .up-form { margin-top: 40px; }
+
+.up-phone { display: flex; height: 54px; background: #fff; border: 1px solid #fff; border-radius: 2px; }
+.up-phone:focus-within { border-color: #46545e; }
+.up .up-country { flex: none; width: 72px; height: 100%; margin: 0; padding: 0 22px 0 14px; font: inherit; font-size: 16px; color: #5e6e7a; border: 0; border-right: 1px solid rgba(94, 110, 122, 0.25); border-radius: 2px 0 0 2px; cursor: pointer; -webkit-appearance: none; appearance: none;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%235e6e7a'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.up .up-phone .up-input { height: 100%; flex: 1; min-width: 0; border: 0; background: transparent; }
+.up .up-legal { font-size: min(11px, 2.8vw); line-height: 1.7; margin-top: 10px; width: 100%; }
+.up-legal span { display: block; white-space: nowrap; }
+.up-legal a { color: inherit; text-decoration: underline; }
+.up .up-skip { margin-top: 4px; min-height: 44px; padding: 0 16px; flex: none; font: inherit; font-size: 14px; color: #fff; background: none; border: 0; cursor: pointer; }
+
+/* short screens: no picture, so the form stays clear of the keyboard */
+@media (max-height: 639px) {
+  .up-photo { display: none; }
+  .up-logo { height: 26px; margin-bottom: 18px; }
+}
+
+/* wider screens: still the whole screen, with the same single column down the middle */
+@media (min-width: 700px) {
+  .up-card { padding: clamp(32px, 6dvh, 88px) 32px 28px; }
+  .up-x { top: 24px; right: 28px; }
+  .up .up-title { font-size: 32px; }
+  .up .up-title--offer { font-size: 46px; }
+  .up .up-title--caps { font-size: 28px; }
+  .up .up-legal { font-size: 11px; }
+  .up-photo--floor { margin-bottom: -28px; }
+  .up-photo--floor img { max-height: 560px; }
+  /* the screens with nothing standing on the bottom edge sit in the middle of the screen */
+  .up:not([data-step="email"]) .up-logo { margin-top: auto; }
+  .up:not([data-step="email"]) .up-screen { flex: 0 0 auto; margin-bottom: auto; }
+  .up-photo--float { flex: none; height: calc(min(320px, 36dvh) + var(--gap)); min-height: 0; }
+  .up-photo--float img { max-height: 320px; }
+}
+@media (min-width: 700px) and (min-height: 640px) {
+  .up-logo { height: 40px; margin-bottom: 36px; }
+}
+/* short desktop windows: tighter spacing, so the phone step fits without scrolling */
+@media (min-width: 700px) and (max-height: 719px) {
+  .up-card { padding-top: 24px; }
+  .up-logo { height: 28px; margin-bottom: 18px; }
+  .up .up-chip { margin-bottom: 14px; }
+  .up .up-rows { margin-top: 16px; }
+  .up .up-rows + .up-form { margin-top: 24px; }
+}

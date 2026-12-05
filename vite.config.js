@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite'
-import { resolve } from 'path'
+import { resolve, relative } from 'path'
 import { readFileSync, readdirSync, existsSync, mkdirSync, copyFileSync } from 'fs'
 import { dirname } from 'path'
 import { productSchema } from './site-build/product-schema.js'
 import { sizeGuide } from './site-build/size-guide.js'
 import { guides, guideInputs, guidesIncluded, listGuides } from './site-build/guides.js'
 import { RATES, RATES_UPDATED, COUNTRIES, currencyForCountry } from './netlify/functions/currency.mjs'
+import './public/pilr-pricing.js'   // globalThis.PilrPricing: product prices, tiers and the shipping value
 
 // Shared page sections. A page writes
 //   <!--@include partials/compare.html-->
@@ -16,34 +17,38 @@ import { RATES, RATES_UPDATED, COUNTRIES, currencyForCountry } from './netlify/f
 // (a change to a partial reloads the page) and in `vite build`.
 
 // Numbers for the "Your pre-order includes" box and the pre-order button label. Written in pages/partials as
-// {{pi.pods3Retail}}, {{pi.totalValue}} ... and filled in from partials/preorder-pricing.json (the one place to edit).
+// {{pi.pods3Retail}}, {{pi.totalValue}} ... Prices, the scooper's value and the shipping value come from
+// public/pilr-pricing.js; partials/preorder-pricing.json says which pods each page sells.
 // Total value = pods retail + scooper + shipping; code price = pod price minus the code's percent.
 const money = (n) => '$' + (Number.isInteger(Math.round(n * 100) / 100) ? String(Math.round(n * 100) / 100) : n.toFixed(2))
 function PRE_ORDER_PRICES(product = 'full-stack') {
   const p = JSON.parse(readFileSync(resolve(__dirname, 'partials/preorder-pricing.json'), 'utf8'))
   const item = p.products[product] || p.products['full-stack']
-  const total = item.retail + (item.scooper === false ? 0 : p.scooperValue) + p.shippingValue
-  const code = item.price * (1 - p.codePercent / 100)
+  const P = globalThis.PilrPricing
+  const pods = P.pods(item.pods)                       // .list = undiscounted, .total = with the pod tier
+  const scooperValue = P.USD.scooper, shippingValue = P.SHIPPING_VALUE
+  const total = pods.list + (item.scooper === false ? 0 : scooperValue) + shippingValue
+  const code = pods.total * (1 - p.codePercent / 100)
   return {
-    pods3Retail: money(item.retail),
-    pods3Price: money(item.price),
-    scooperValue: money(p.scooperValue),
-    shippingValue: money(p.shippingValue),
+    pods3Retail: money(pods.list),
+    pods3Price: money(pods.total),
+    scooperValue: money(scooperValue),
+    shippingValue: money(shippingValue),
     totalValue: money(total),
     codePrice: money(code),
     savePercent: String(Math.round((1 - code / total) * 100)),
     codePercent: String(p.codePercent),
     heading: item.heading || 'Your pre-order offer',
-    shippingNum: String(p.shippingValue),
-    scooperNum: String(p.scooperValue),
+    shippingNum: String(shippingValue),
+    scooperNum: String(scooperValue),
     percentNum: String(p.codePercent),
     shipDate: p.shipDate,
     shipDateShort: String(p.shipDate).replace(/^(\w{3})\w*/, (m, a) => a.charAt(0).toUpperCase() + a.slice(1).toLowerCase() + '.'),   // 'January 25' -> 'Jan. 25' (phone wording)
     codeLimit: p.codeLimit,
     saveAmount: money(total - code),
     // Outside the US there is no free-shipping value, so the total value and the saving leave the shipping out.
-    totalValueIntl: money(total - p.shippingValue),
-    saveAmountIntl: money(total - p.shippingValue - code),
+    totalValueIntl: money(total - shippingValue),
+    saveAmountIntl: money(total - shippingValue - code),
   }
 }
 
@@ -155,6 +160,22 @@ function copyReferencedImages() {
   }
 }
 
+// The unlock popup (src/unlock-popup.js): which pages get it. Guide articles are included too.
+const POPUP_PAGES = ['index', 'shop', 'catalog', 'full-stack', 'powder-pod', 'large-pill-pod', 'small-pill-pod', 'travel-scooper', 'single-lid', 'build-your-system', 'about', 'why-pilr', 'guides']
+function unlockPopup() {
+  return {
+    name: 'unlock-popup',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html, ctx) => {
+        const page = relative(__dirname, ctx.filename).replace(/\\/g, '/').replace(/\.html$/, '')
+        if (!POPUP_PAGES.includes(page) && !page.startsWith('guides/')) return
+        return [{ tag: 'script', attrs: { type: 'module', src: '/src/unlock-popup.js' }, injectTo: 'body' }]
+      },
+    },
+  }
+}
+
 // Local stand-in for the Cloudflare /api/geo function: /api/geo?country=CA pretends the visitor is in Canada (default US).
 function devGeo() {
   return {
@@ -185,7 +206,7 @@ export default defineConfig(({ command }) => {
 const includeGuides = guidesIncluded(__dirname, command)
 return {
   base: '/',
-  plugins: [htmlPartials(includeGuides), attributionScript(), copyReferencedImages(), guidePages(includeGuides), devGeo()],
+  plugins: [htmlPartials(includeGuides), attributionScript(), unlockPopup(), copyReferencedImages(), guidePages(includeGuides), devGeo()],
   server: {
     allowedHosts: true,
   },

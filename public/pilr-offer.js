@@ -19,10 +19,13 @@
     var msg = document.getElementById('bf-offer-msg')
     var text = msg.textContent
 
+    // On the cart, or unlocked in the popup and waiting for the first item.
     function applied() {
       var promo = PilrCart.getPromo()
-      return !!promo && String(promo.code).toUpperCase() === CODE
+      return promo ? String(promo.code).toUpperCase() === CODE : PilrCart.isUnlocked()
     }
+    var note = btn.querySelector('.bf-offer-sub.bf-offer-unlocked')
+    var noteText = note.textContent
     // The part of `list` the cart does not hold yet, so nothing is ever doubled.
     function missing(list) {
       var items = PilrCart.get().items
@@ -71,7 +74,7 @@
       t.el.classList.toggle('bf-price-replaced', on)
       priceBox.hidden = !on
       if (!on) { priceBox.textContent = ''; return }
-      var now = cents(t.now - PilrPricing.codeDiscount(t.now, PilrCart.getPromo().percent))
+      var now = cents(t.now - PilrPricing.codeDiscount(t.now, PilrCart.housePercent))
       var list = cents(Math.max(t.list, t.now))
       priceBox.innerHTML = '<span class="bf-price-line"><b>' + money(now) + '</b><s>' + money(list) + '</s></span>' +
         '<span class="bf-price-save">You saved ' + money(cents(list - now)) + '</span>'
@@ -109,6 +112,7 @@
       var on = applied()
       btn.classList.toggle('is-unlocked', on)
       btn.disabled = on
+      note.textContent = on && !PilrCart.getPromo() ? 'FIRST1000 applies when you add pods' : noteText
       if (on || wanted().length) msg.textContent = msg.textContent === 'Choose a pod first' ? text : msg.textContent
       showPrice(on)
       showAdded()

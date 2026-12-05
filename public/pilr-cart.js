@@ -107,6 +107,7 @@
   function saveCart(cart) {
     // Emptying the cart takes the promo code off, so it has to be unlocked again.
     if (!cart.items.length) dropPromo()
+    else applyUnlock(cart)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cart))
     global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: cart }))
   }
@@ -203,10 +204,10 @@
       const promo = getPromo()
       const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: await getAttributes(), country: countryCode() })
       const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
-      if (refused) { reset(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return }
+      if (refused) { reset(); if (isHouseCode(promo.code)) clearUnlock(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return }
       const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
       // A code that cannot be combined with other discounts can push out the free-gift discount.
-      if (promo && !check.giftsFree) { reset(); setPromo(null); alert('That promo code cannot be combined with your free gifts. It has been removed.'); return }
+      if (promo && !check.giftsFree) { reset(); if (isHouseCode(promo.code)) clearUnlock(); setPromo(null); alert('That promo code cannot be combined with your free gifts. It has been removed.'); return }
       // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
       const comparable = !promo || isHouseCode(promo.code)
       if (!check.complete || !check.giftsFree || (comparable && check.shopify > check.expected + 0.001)) throw new Error('cart does not match: ' + JSON.stringify(check))
@@ -293,6 +294,29 @@
     if (!p) quote = null
     global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
   }
+
+  // The unlock popup (src/unlock-popup.js) saves its own flag, { until: time }. While it lasts, FIRST1000 goes on as soon
+  // as the cart holds something and no code is on it. "Remove", or checkout refusing the code, clears the flag.
+  const UNLOCK_KEY = 'pilr-unlocked'
+  function isUnlocked() {
+    try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)).until > Date.now() } catch (_) { return false }
+  }
+  function clearUnlock() {
+    try { localStorage.removeItem(UNLOCK_KEY) } catch (_) {}
+  }
+  // Puts the code on `cart` if the flag calls for it. True when it did.
+  function applyUnlock(cart) {
+    if (!cart.items.length || getPromo() || !isUnlocked()) return false
+    try { localStorage.setItem(PROMO_KEY, JSON.stringify({ code: HOUSE_CODE, percent: HOUSE_PERCENT })) } catch (_) { return false }
+    return true
+  }
+  // The flag was just set (this page or another tab), or the page came back from the back button.
+  function refreshUnlock() {
+    applyUnlock(getCart())
+    global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
+  }
+  global.addEventListener('storage', e => { if (e.key === UNLOCK_KEY && e.newValue) refreshUnlock() })
+  global.addEventListener('pageshow', e => { if (e.persisted && applyUnlock(getCart())) refreshUnlock() })
 
   let quote = null          // Shopify's last answer: { key, applicable, total, currency }
   let quoting = ''          // the key being asked about right now
@@ -611,7 +635,7 @@
           '<span class="cart-drawer-perk-icon">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="20 7 9.5 17.5 4 12" stroke="#7a8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '</span>' +
-          '<span class="cart-drawer-perk-text">Pre-orders get FREE shipping!</span>' +
+          '<span class="cart-drawer-perk-text">Pre-orders get FREE shipping! <s>$' + P_.SHIPPING_VALUE + '</s></span>' +
         '</div>'
       )
     }
@@ -936,7 +960,7 @@
       input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go() } })
     }
     const remove = document.getElementById('cart-drawer-promo-remove')
-    if (remove) remove.addEventListener('click', () => { promoMessage = ''; setPromo(null); renderDrawer() })
+    if (remove) remove.addEventListener('click', () => { promoMessage = ''; clearUnlock(); setPromo(null); renderDrawer() })
     const offerBtn = document.getElementById('cart-drawer-offer-btn')
     if (offerBtn) offerBtn.addEventListener('click', async () => { offerBtn.disabled = true; await applyPromoCode('FIRST1000'); renderDrawer() })
     document.getElementById('cart-drawer-checkout-btn').addEventListener('click', () => {
@@ -981,6 +1005,9 @@
     getItemDisplay,
     getPromo,
     getPromoDiscount,
+    housePercent: HOUSE_PERCENT,
+    isUnlocked,
+    refreshUnlock,
     // Applies a code from a page button; resolves to '' on success, otherwise the message to show.
     applyPromo: async (code, extra) => { await applyPromoCode(code, extra); return promoMessage },
     openDrawer,
@@ -1026,6 +1053,7 @@
   migrateCart()
   // A code left over from an earlier visit does not stay on an empty cart.
   if (!getCart().items.length && getPromo()) setPromo(null)
+  applyUnlock(getCart())
 })(window)
 
 // Currency picker + country detection (own file so the rates/picker can change without touching the cart).

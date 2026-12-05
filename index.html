@@ -456,60 +456,9 @@
   <!-- FOOTER TOP (dark) -->
   <!--@include partials/footer.html-->
 
-  <!-- DISCOUNT POPUP -->
-  <div class="popup-overlay" id="popup-overlay" role="dialog" aria-modal="true" aria-label="Early access offer">
-    <div class="popup-card">
-      <button class="popup-close" id="popup-close" aria-label="Close">&#x2715;</button>
-      <div class="popup-content">
-        <img width="317" height="217" src="./images/logov3-cropped.png" alt="pilr" class="popup-logo" loading="lazy" decoding="async" />
-        <div class="popup-eyebrow">Early Access Offer</div>
-        <h2 class="popup-headline">You've got<br><strong>10% off</strong></h2>
-        <p class="popup-sub">Sign up to get early access and 10% off your first order.</p>
-        <form class="popup-form" id="popup-form">
-          <input type="email" placeholder="your@email.com" required />
-          <button type="submit" class="btn">Notify Me</button>
-        </form>
-        <p class="signup-legal">By signing up, you agree to our <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>
-        <button class="popup-skip" id="popup-skip">No thanks</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- PHONE POPUP -->
-  <div class="popup-overlay" id="phone-popup-overlay" role="dialog" aria-modal="true" aria-label="Text updates offer">
-    <div class="popup-card">
-      <button class="popup-close" id="phone-popup-close" aria-label="Close">&#x2715;</button>
-      <div class="popup-content">
-        <img width="317" height="217" src="./images/logov3-cropped.png" alt="pilr" class="popup-logo" loading="lazy" decoding="async" />
-        <div class="popup-eyebrow">Exclusive Launch Offer</div>
-        <h2 class="popup-headline">Emails get<br><strong>buried.</strong></h2>
-        <p class="popup-sub">Add your number to be first to know when we launch — plus get a <strong>free custom stainless steel scooper</strong> with your first order.</p>
-        <form class="popup-form" id="phone-popup-form">
-          <div class="phone-input-wrapper">
-            <select class="phone-country-select" aria-label="Country code">
-              <option value="+1">+1</option>
-              <option value="+44">+44</option>
-              <option value="+39">+39</option>
-              <option value="+33">+33</option>
-              <option value="+49">+49</option>
-              <option value="+34">+34</option>
-              <option value="+61">+61</option>
-              <option value="+52">+52</option>
-              <option value="+55">+55</option>
-            </select>
-            <input type="tel" placeholder="000-000-0000" required />
-          </div>
-          <button type="submit" class="btn">Text me</button>
-        </form>
-        <p class="signup-legal signup-legal--small">Agree to recurring marketing texts from pilr by clicking above. Msg/data rates may apply. Reply STOP to cancel. <a href="/privacy-policy" target="_blank">View Terms &amp; Privacy</a>.</p>
-        <button class="popup-skip" id="phone-popup-skip">No thanks</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="./pilr-pricing.js?v=20261203b"></script>
+  <script src="./pilr-pricing.js?v=20261204a"></script>
   <script src="./pilr-storefront.js?v=20261203c"></script>
-  <script src="./pilr-cart.js?v=20261203b"></script>
+  <script src="./pilr-cart.js?v=20261204a"></script>
   <script type="module" src="/src/shopify.js"></script>
 
   <script>
@@ -577,106 +526,6 @@
       } else if (!dropCloseTimer) {
         dropCloseTimer = setTimeout(closeDrop, 150)
       }
-    })
-
-    function logConsent(email, source) {
-      const record = {
-        email,
-        consent_given: true,
-        timestamp: new Date().toISOString(),
-        page_url: window.location.href,
-        privacy_policy_version: '2026-03-24',
-        terms_version: '2026-03-24',
-        source,
-      }
-      const existing = JSON.parse(localStorage.getItem('pilr_consent_log') || '[]')
-      existing.push(record)
-      localStorage.setItem('pilr_consent_log', JSON.stringify(existing))
-    }
-
-    // ── Discount popup ──────────────────────────────────────────────
-    ;(function() {
-      const popupOverlay  = document.getElementById('popup-overlay')
-      const popupClose    = document.getElementById('popup-close')
-      const popupSkip     = document.getElementById('popup-skip')
-      const popupForm     = document.getElementById('popup-form')
-      function showPopup() {
-        popupOverlay.classList.add('visible')
-        sessionStorage.setItem('popup_seen', '1')
-      }
-      function hidePopup() {
-        popupOverlay.classList.remove('visible')
-        if (typeof schedulePhonePopup === 'function') schedulePhonePopup()
-      }
-
-      // Always attach close handlers so X and No thanks work even when
-      // the popup is opened via the "Become A Member" button
-      popupClose.addEventListener('click', hidePopup)
-      popupSkip.addEventListener('click', hidePopup)
-      popupOverlay.addEventListener('click', e => { if (e.target === popupOverlay) hidePopup() })
-
-      // Only auto-show if not already seen this session
-      if (!sessionStorage.getItem('popup_seen')) {
-        setTimeout(showPopup, 3000)
-      }
-
-      popupForm.addEventListener('submit', async e => {
-        e.preventDefault()
-        const email  = popupForm.querySelector('input[type="email"]').value.trim()
-        const btn    = popupForm.querySelector('button[type="submit"]')
-        btn.disabled = true
-        btn.textContent = 'Saving…'
-        logConsent(email, 'discount_popup')
-        try {
-          await Promise.all([
-            window.subscribeEmail(email),
-            window.subscribeEmailToKlaviyo(email),
-          ])
-        } catch (err) {
-          console.warn('[Shopify] subscribe error:', err)
-        }
-        window._learnq = window._learnq || [];
-        window._learnq.push(['identify', { '$email': email }]);
-        popupOverlay.classList.remove('visible')
-        showPhonePopup()
-      })
-    })()
-
-    // ── Phone popup ─────────────────────────────────────────────────
-    const phoneOverlay = document.getElementById('phone-popup-overlay')
-    const phoneClose   = document.getElementById('phone-popup-close')
-    const phoneSkip    = document.getElementById('phone-popup-skip')
-    const phoneForm    = document.getElementById('phone-popup-form')
-
-    function showPhonePopup() {
-      if (sessionStorage.getItem('phone_popup_seen')) return
-      phoneOverlay.classList.add('visible')
-      sessionStorage.setItem('phone_popup_seen', '1')
-    }
-    function hidePhonePopup() {
-      phoneOverlay.classList.remove('visible')
-    }
-
-    phoneClose.addEventListener('click', hidePhonePopup)
-    phoneSkip.addEventListener('click', hidePhonePopup)
-    phoneOverlay.addEventListener('click', e => { if (e.target === phoneOverlay) hidePhonePopup() })
-
-    phoneForm.addEventListener('submit', async e => {
-      e.preventDefault()
-      const countryCode = phoneForm.querySelector('select').value
-      const rawNumber   = phoneForm.querySelector('input[type="tel"]').value.trim()
-      const phone       = countryCode + rawNumber
-      const btn         = phoneForm.querySelector('button[type="submit"]')
-      btn.disabled = true
-      btn.textContent = 'Saving…'
-      logConsent(phone, 'phone_popup')
-      try {
-        await window.subscribePhoneToKlaviyo(phone)
-      } catch (err) {
-        console.warn('[Klaviyo] phone subscribe error:', err)
-      }
-      phoneForm.innerHTML = '<p class="popup-thanks">You\'re on the list. Talk soon.</p>'
-      setTimeout(hidePhonePopup, 2200)
     })
 
     // ── Hide nav on scroll down, reveal on scroll up ─────────────
