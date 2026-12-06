@@ -62,8 +62,9 @@
 
   // One retry when Shopify gives no cart (throttled, network). The visitor tokens keep the cart with the same visitor
   // as the analytics; without window.PilrShopify (analytics off or not loaded) the request goes without them.
-  async function send(body, fetcher) {
-    var shop = global.PilrShopify
+  // A question that is not a purchase (anonymous) never carries them, so Shopify does not count it as the visitor's cart.
+  async function send(body, fetcher, anonymous) {
+    var shop = anonymous ? null : global.PilrShopify
     if (shop) await Promise.race([shop.ready, pause(COOKIE_WAIT)])
     var extra = shop && shop.headers()
     try {
@@ -77,7 +78,7 @@
   async function createCart(opts, fetcher) {
     var input = buildInput(opts)
     if (!input.lines.length) throw new Error('nothing to buy')
-    var data = await send(JSON.stringify({ query: MUTATION, variables: { input: input } }), fetcher || fetch)
+    var data = await send(JSON.stringify({ query: MUTATION, variables: { input: input } }), fetcher || fetch, opts.anonymous)
     var made = data && data.data && data.data.cartCreate
     if (!made || !made.cart || (made.userErrors && made.userErrors.length)) throw new Error('cart failed: ' + JSON.stringify((data && data.errors) || (made && made.userErrors) || {}).slice(0, 300))
     return { cart: made.cart, input: input }

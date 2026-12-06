@@ -19,12 +19,12 @@ const OFFER_KEY = 'pilr-popup-offer'   // sessionStorage: Shopify's answer about
 const DAY = 24 * 60 * 60 * 1000
 const UNLOCK_DAYS = 7
 const HIDE_DAYS = 7                    // after closing the first screen
-const DELAY_MS = 20000
+const DELAY_MS = 10000
 const SCROLL_AFTER_MS = 5000           // scrolling cannot open it sooner than this
 const SCROLL_DEPTH = 0.5
 const RETRY_MS = 3000                  // something else is open: look again
 const SAVE_WAIT_MS = 5000              // longest wait for a sign-up before moving on
-const SCRIPTS = ['/pilr-pricing.js?v=20261204a', '/pilr-storefront.js?v=20261203c']   // for pages without a cart (guides)
+const SCRIPTS = ['/pilr-pricing.js?v=20261204a', '/pilr-storefront.js?v=20261206a']   // for pages without a cart (guides)
 
 function read(store, key) {
   try { return JSON.parse(window[store].getItem(key)) } catch (_) { return null }
@@ -65,13 +65,14 @@ async function needPricing() {
   if (!window.PilrStorefront) await loadScript(SCRIPTS[1])
 }
 // False only when Shopify answers that FIRST1000 does not apply (used up or switched off). No answer is not a refusal.
-// The question is a throwaway cart with one pod: nothing is ordered and no code use is counted.
+// The question is a throwaway cart with one pod: nothing is ordered and no code use is counted. It goes without the visitor's Shopify
+// tracking ids, so it never shows up as that visitor adding to a cart.
 async function offerOpen() {
   const known = read('sessionStorage', OFFER_KEY)
   if (known !== null) return known
   try {
     const S = window.PilrStorefront
-    const made = await S.createCart({ items: [{ id: 'powder-pod', quantity: 1 }], variants: S.variantsFor(location.hostname), code: CODE })
+    const made = await S.createCart({ items: [{ id: 'powder-pod', quantity: 1 }], variants: S.variantsFor(location.hostname), code: CODE, anonymous: true })
     const found = made.cart.discountCodes.find((d) => d.code.toUpperCase() === CODE)
     if (!made.cart.lines.nodes.length || !found) return true
     write('sessionStorage', OFFER_KEY, found.applicable)
@@ -302,7 +303,7 @@ function open(where) {
   show('email', emailScreen())
 }
 
-// ── When: 20 seconds after the page loads, or halfway down it. Never at load. ──
+// ── When: 10 seconds after the page loads, or halfway down it. Never at load. ──
 function arm() {
   if (!eligible()) return
   const start = Date.now()
@@ -310,6 +311,8 @@ function arm() {
   let finished = false
   let again = null
   const timer = setTimeout(attempt, DELAY_MS)
+  // Shopify's answer about the code is fetched a little ahead, so the popup is on screen at 10 seconds, not after the question.
+  const ahead = setTimeout(() => { if (eligible()) needPricing().then(offerOpen).catch(() => {}) }, DELAY_MS - 3000)
   function onScroll() {
     const room = document.documentElement.scrollHeight - window.innerHeight
     if (room > 200 && Date.now() - start >= SCROLL_AFTER_MS && window.scrollY / room >= SCROLL_DEPTH) attempt()
@@ -317,6 +320,7 @@ function arm() {
   function stop() {
     finished = true
     clearTimeout(timer)
+    clearTimeout(ahead)
     clearTimeout(again)
     window.removeEventListener('scroll', onScroll)
   }
