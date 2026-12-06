@@ -113,7 +113,7 @@ html.up-open, html.up-open body { overflow: hidden; }
 
 /* phones, first step: the picture sits between "On your entire order." and the email field, a quarter smaller than the column */
 @media (max-width: 699px) {
-  .up[data-step="email"] .up-photo { flex: none; min-height: 0; height: auto; margin: 18px 0 0; }
+  .up[data-step="email"] .up-photo { flex: none; min-height: 0; height: auto; margin: 30px 0 0; }
   .up[data-step="email"] .up-photo img { position: static; display: block; width: 75%; height: auto; max-height: none; margin: 0 auto; }
-  .up[data-step="email"] .up-form { margin-top: 18px; }
+  .up[data-step="email"] .up-form { margin-top: 30px; }
 }
