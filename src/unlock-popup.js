@@ -3,23 +3,24 @@
 // An email unlocks 20% off: this saves its own flag, 'pilr-unlocked' = { until }, and public/pilr-cart.js puts FIRST1000
 // on the cart as soon as it holds something. Nothing here sets a price or a discount, and the free gifts are not gated.
 //
-// Shown once: 'pilr-popup' = { done } after an email (never again), or { hideUntil } after closing the first screen.
+// Shown once per visit (a new tab or browser session shows it again, closing it does not hide it for days): sessionStorage
+// 'pilr-popup-shown'. After an email, 'pilr-popup' = { done } stops it for good.
 // Not shown while a code is already on the cart, while the unlock lasts, or when Shopify no longer accepts FIRST1000.
 import './unlock-popup.css'
 import { subscribeEmail, subscribeEmailToKlaviyo, subscribePhoneToKlaviyo } from './shopify.js'
 import logoUrl from '../images/logov3-cropped.png'
-import rimowaUrl from '../images/lifestyle_section/popup-rimowa.webp'
+import podsUrl from '../images/lifestyle_section/popup-pods.webp'
 import groupUrl from '../images/lifestyle_section/popup-group.webp'
 import scooperUrl from '../images/lifestyle_section/perk-scooper-150.webp'
 
 const CODE = 'FIRST1000'
 const STATE_KEY = 'pilr-popup'
 const UNLOCK_KEY = 'pilr-unlocked'
+const SHOWN_KEY = 'pilr-popup-shown'   // sessionStorage: it has already been on screen in this visit
 const OFFER_KEY = 'pilr-popup-offer'   // sessionStorage: Shopify's answer about the code, asked once per visit
 const DAY = 24 * 60 * 60 * 1000
 const UNLOCK_DAYS = 7
-const HIDE_DAYS = 7                    // after closing the first screen
-const DELAY_MS = 10000
+const DELAY_MS = 5000
 const SCROLL_AFTER_MS = 5000           // scrolling cannot open it sooner than this
 const SCROLL_DEPTH = 0.5
 const RETRY_MS = 3000                  // something else is open: look again
@@ -40,7 +41,7 @@ function storageWorks() {
 function eligible() {
   const state = read('localStorage', STATE_KEY) || {}
   const unlock = read('localStorage', UNLOCK_KEY)
-  if (!storageWorks() || state.done || state.hideUntil > Date.now()) return false
+  if (!storageWorks() || state.done || read('sessionStorage', SHOWN_KEY)) return false
   if (unlock && unlock.until > Date.now()) return false
   return !read('localStorage', 'pilr-promo')   // unlocked with the product page button, or another code is on the cart
 }
@@ -124,7 +125,8 @@ function emailScreen() {
       <p class="up-error" role="alert" hidden></p>
       <button type="submit" class="up-btn">Unlock 20% off</button>
     </form>
-    ${photo('floor', rimowaUrl, 700, 1154, 'A pilr stack, passport and headphones on a suitcase')}`
+    <p class="up-legal up-legal--email">By signing up, you agree to receive marketing communications from pilr. See our <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>
+    ${photo('floor', podsUrl, 817, 659, 'Open pilr pods filled with powder, pills, capsules and gummies')}`
 }
 function smsScreen(where) {
   const P = window.PilrPricing
@@ -201,7 +203,7 @@ function open(where) {
   }
   // The X, the Escape key and (on wide screens) a click beside the card.
   function dismiss() {
-    if (step === 'email') { write('localStorage', STATE_KEY, { hideUntil: Date.now() + HIDE_DAYS * DAY }); close() }
+    if (step === 'email') close()
     else if (step === 'sms') show('skipped', doneScreen(false))
     else close()
   }
@@ -298,12 +300,13 @@ function open(where) {
   window.addEventListener('pilr:currency-changed', onCountry)
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit)
 
+  write('sessionStorage', SHOWN_KEY, true)
   document.documentElement.classList.add('up-open')
   document.body.appendChild(root)
   show('email', emailScreen())
 }
 
-// ── When: 10 seconds after the page loads, or halfway down it. Never at load. ──
+// ── When: 5 seconds after the page loads, or halfway down it. Never at load. ──
 function arm() {
   if (!eligible()) return
   const start = Date.now()
@@ -311,7 +314,7 @@ function arm() {
   let finished = false
   let again = null
   const timer = setTimeout(attempt, DELAY_MS)
-  // Shopify's answer about the code is fetched a little ahead, so the popup is on screen at 10 seconds, not after the question.
+  // Shopify's answer about the code is fetched a little ahead, so the popup is on screen at 5 seconds, not after the question.
   const ahead = setTimeout(() => { if (eligible()) needPricing().then(offerOpen).catch(() => {}) }, DELAY_MS - 3000)
   function onScroll() {
     const room = document.documentElement.scrollHeight - window.innerHeight

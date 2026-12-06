@@ -98,3 +98,15 @@ html.up-open, html.up-open body { overflow: hidden; }
   .up .up-rows { margin-top: 16px; }
   .up .up-rows + .up-form { margin-top: 24px; }
 }
+
+/* wide screens, first step only: the offer on the left half, the suitcase photo on the right half, over the same gradient */
+@media (min-width: 700px) {
+  .up[data-step="email"] .up-card { justify-content: center; padding: 32px 50% 32px 32px; }
+  .up[data-step="email"] .up-logo { margin-top: 0; }
+  .up[data-step="email"] .up-screen { flex: 0 0 auto; }
+  .up[data-step="email"] .up-photo { display: block; position: absolute; top: 0; right: 0; bottom: 0; width: 50%; min-height: 0; margin: 0; }
+  .up[data-step="email"] .up-photo img { top: 0; bottom: auto; left: 0; width: 100%; height: 100%; max-height: none; padding: 0 4vw; object-fit: contain; object-position: center center; filter: none; transform: scale(0.8); }
+}
+
+/* the email step's sign-up disclaimer: phones only for now (wider screens do not show it yet) */
+@media (min-width: 601px) { .up .up-legal--email { display: none; } }
