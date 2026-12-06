@@ -120,13 +120,13 @@ function emailScreen() {
     <p class="up-label">Pre-order offer</p>
     <h2 class="up-title up-title--offer" id="up-title">20% OFF</h2>
     <p class="up-line">On your entire order.</p>
+    ${photo('floor', podsUrl, 817, 659, 'Open pilr pods filled with powder, pills, capsules and gummies')}
     <form class="up-form" novalidate>
       <input class="up-input" type="email" name="email" placeholder="your@email.com" aria-label="Email address" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false">
       <p class="up-error" role="alert" hidden></p>
       <button type="submit" class="up-btn">Unlock 20% off</button>
     </form>
-    <p class="up-legal up-legal--email">By signing up, you agree to receive marketing communications from pilr. See our <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>
-    ${photo('floor', podsUrl, 817, 659, 'Open pilr pods filled with powder, pills, capsules and gummies')}`
+    <p class="up-legal up-legal--email">By signing up, you agree to receive marketing communications<br>from pilr. See our <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>`
 }
 function smsScreen(where) {
   const P = window.PilrPricing
