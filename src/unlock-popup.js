@@ -159,8 +159,8 @@ function doneScreen(all) {
   return `
     <h2 class="up-title up-title--done" id="up-title">${all ? 'Done.' : '20% off unlocked.'}</h2>
     <p class="up-line">${line}</p>
-    <button type="button" class="up-btn up-continue">Continue shopping</button>
-    ${photo('float', groupUrl, 600, 765, 'Open pilr pods filled with powder, capsules and gummies')}`
+    ${photo('float', groupUrl, 600, 765, 'Open pilr pods filled with powder, capsules and gummies')}
+    <button type="button" class="up-btn up-continue">Continue shopping</button>`
 }
 
 function open(where) {

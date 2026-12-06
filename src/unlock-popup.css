@@ -117,3 +117,15 @@ html.up-open, html.up-open body { overflow: hidden; }
   .up[data-step="email"] .up-photo img { position: static; display: block; width: 75%; height: auto; max-height: none; margin: 0 auto; }
   .up[data-step="email"] .up-form { margin-top: 30px; }
 }
+
+/* wide screens, last step: no picture, so the logo, "Done." and the button sit together in the vertical middle */
+@media (min-width: 700px) {
+  .up[data-step="done"] .up-photo, .up[data-step="skipped"] .up-photo { display: none; }
+}
+
+/* phones, last step: the picture sits between the message and the "Continue shopping" button */
+@media (max-width: 699px) {
+  .up[data-step="done"] .up-photo, .up[data-step="skipped"] .up-photo { flex: none; min-height: 0; height: auto; margin: 28px 0 0; }
+  .up[data-step="done"] .up-photo img, .up[data-step="skipped"] .up-photo img { position: static; display: block; width: auto; max-width: 100%; height: auto; max-height: 255px; margin: 0 auto; }
+  .up[data-step="done"] .up-continue, .up[data-step="skipped"] .up-continue { margin-top: 28px; }
+}
