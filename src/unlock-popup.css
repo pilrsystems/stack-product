@@ -105,7 +105,7 @@ html.up-open, html.up-open body { overflow: hidden; }
   .up[data-step="email"] .up-logo { margin-top: 0; }
   .up[data-step="email"] .up-screen { flex: 0 0 auto; }
   .up[data-step="email"] .up-photo { display: block; position: absolute; top: 0; right: 0; bottom: 0; width: 50%; min-height: 0; margin: 0; }
-  .up[data-step="email"] .up-photo img { top: 0; bottom: auto; left: 0; width: 100%; height: 100%; max-height: none; padding: 0 4vw; object-fit: contain; object-position: center center; filter: none; transform: scale(0.84); }
+  .up[data-step="email"] .up-photo img { top: 0; bottom: auto; left: 0; width: 100%; height: 100%; max-height: none; padding: 0 4vw; object-fit: contain; object-position: center center; filter: none; transform: translateX(-2vw) scale(0.84); }
 }
 
 /* the email step's sign-up disclaimer, under the button: small, centred, two lines */
