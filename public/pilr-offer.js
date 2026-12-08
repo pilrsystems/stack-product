@@ -65,6 +65,12 @@
       var shift = baseline(oldText) - baseline(priceBox.querySelector('b'))
       priceBox.style.top = (o.top - p.top + shift) + 'px'
     }
+    // Tells the main add-to-cart button (src/preorder.js) which USD price to show after its label: the discounted
+    // one while the code is applied, null when the page's own price applies.
+    function announce(usd) {
+      global.PilrOfferPrice = usd
+      try { global.dispatchEvent(new CustomEvent('pilr:offer-price', { detail: { usd: usd } })) } catch (_) {}
+    }
     function showPrice(unlocked) {
       var t = title && title()
       if (!t || !t.el) return
@@ -77,8 +83,9 @@
       }
       t.el.classList.toggle('bf-price-replaced', on)
       priceBox.hidden = !on
-      if (!on) { priceBox.textContent = ''; return }
+      if (!on) { priceBox.textContent = ''; announce(null); return }
       var now = cents(t.now - PilrPricing.codeDiscount(t.now, PilrCart.housePercent))
+      announce(now)
       var list = cents(Math.max(t.list, t.now))
       priceBox.innerHTML = '<span class="bf-price-line"><b>' + money(now) + '</b><s>' + money(list) + '</s></span>' +
         '<span class="bf-price-save">You saved ' + money(cents(list - now)) + '</span>'

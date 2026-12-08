@@ -69,18 +69,32 @@ fetch('/api/preorder-count')
   .then((d) => { if (d && typeof d.claimed === 'number') render(d.claimed, Number(d.goal) || GOAL) })
   .catch(() => {})
 
-// The buttons read "ADD TO CART". The main button also shows the price after it ("ADD TO CART — $24"),
-// except one that carries data-no-price (the Full Stack one).
+// The buttons read "ADD TO CART". The main button also shows the price after it ("ADD TO CART — $24"), except one
+// that carries data-no-price. While the code is applied it shows the discounted price (public/pilr-offer.js says which).
 function titlePrice() {
   const el = document.querySelector('.product-title-price')
   const m = el && el.textContent.match(/\$\s?[\d.,]+/)
   return m ? m[0].replace(/\s/g, '') : ''
 }
+function priceText() {
+  const d = window.PilrOfferPrice
+  if (typeof d === 'number') return '$' + (Number.isInteger(d) ? d : d.toFixed(2))
+  return titlePrice()
+}
+// btn._priceUsd remembers the US price last written, because pilr-currency.js may rewrite the text into another currency.
 function relabel(btn, withPrice) {
   if (!withPrice || btn.dataset.noPrice !== undefined) return
-  if (btn.textContent.trim() !== 'ADD TO CART') return
-  const p = titlePrice()
-  if (p) btn.appendChild(document.createTextNode(' — ' + p))
+  const node = btn._priceNode && btn._priceNode.parentNode === btn ? btn._priceNode : null
+  const label = Array.from(btn.childNodes).filter((n) => n !== node).map((n) => n.textContent).join('').trim()
+  if (label !== 'ADD TO CART') return
+  const p = priceText()
+  if (!p) return
+  if (node) {
+    if (btn._priceUsd !== p) { btn._priceUsd = p; node.nodeValue = ' — ' + p }
+  } else {
+    btn._priceUsd = p
+    btn._priceNode = btn.appendChild(document.createTextNode(' — ' + p))
+  }
 }
 function watch(btn, withPrice) {
   let busy = false
@@ -95,3 +109,5 @@ function watch(btn, withPrice) {
 }
 document.querySelectorAll('.product-btn-add').forEach((b) => watch(b, true))
 document.querySelectorAll('.product-sticky-cta').forEach((b) => watch(b, false))
+// The code was applied or removed: the main button's price follows.
+window.addEventListener('pilr:offer-price', () => document.querySelectorAll('.product-btn-add').forEach((b) => relabel(b, true)))

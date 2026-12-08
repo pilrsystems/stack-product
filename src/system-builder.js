@@ -1856,12 +1856,21 @@ function updateCartButton() {
   btn.disabled = totalQty === 0
   updateTitlePrice()
   updateOfferLine(totalQty)
-  // "Add to cart" and what the chosen system costs (the same amount as the price by the title). The price with the code
-  // is shown on the offer line above the button.
-  const price = Math.round(currentCartTotal * 100) / 100
-  btn.textContent = totalQty > 0 && price > 0 ? 'Add to cart — ' + formatPrice(price) : 'Add to cart'
-  offer?.sync()
+  setCartButtonLabel(btn, totalQty)
+  offer?.sync()   // may announce the unlocked price, which sets the label again (see the listener below)
 }
+
+// "Add to cart" and what the chosen system costs: the same amount as the price by the title, so the discounted one
+// while the code is applied (window.PilrOfferPrice, set by public/pilr-offer.js).
+function setCartButtonLabel(btn, totalQty) {
+  const shown = typeof window.PilrOfferPrice === 'number' ? window.PilrOfferPrice : currentCartTotal
+  const price = Math.round(shown * 100) / 100
+  btn.textContent = totalQty > 0 && price > 0 ? 'Add to cart — ' + formatPrice(price) : 'Add to cart'
+}
+window.addEventListener('pilr:offer-price', () => {
+  const btn = document.getElementById('system-add-to-cart-btn')
+  if (btn) setCartButtonLabel(btn, currentPodCounts.pillPods + currentPodCounts.hybridPods + currentPodCounts.powderPods + addonQtyTotal())
+})
 
 // What the chosen system adds to the cart, for the Add to cart and Black Friday buttons: [{ product, quantity }]
 function systemSelection() {
