@@ -14,7 +14,11 @@
 
   var ADDED = 'ADDED TO CART'
 
-  global.PilrOffer = function (wanted, title, buttons) {
+  // opts.once (Build Your System): the button stays "Added to cart" while the cart holds the selection, and a click adds
+  // only what is missing. Without it (the product pages) every click adds the selection again, and the button always
+  // goes back to "ADD TO CART", so a second, third ... unit can be added after the cart is closed.
+  global.PilrOffer = function (wanted, title, buttons, opts) {
+    var once = !!(opts && opts.once)
     var btn = document.getElementById('bf-offer-btn')
     var msg = document.getElementById('bf-offer-msg')
     var text = msg.textContent
@@ -98,7 +102,7 @@
     function showAdded() {
       ;(buttons ? buttons() : []).forEach(function (b) {
         if (!b.el) return
-        var added = b.list.length > 0 && missing(b.list).length === 0
+        var added = once && b.list.length > 0 && missing(b.list).length === 0
         if (added && b.el.textContent !== ADDED) {
           b.el.dataset.label = b.el.innerHTML
           b.el.textContent = ADDED
@@ -142,9 +146,10 @@
 
     return {
       sync: sync,
-      // For the Pre-order buttons: add only what the cart does not hold yet, then open the cart.
+      // For the add-to-cart buttons: add the selection (once mode: only what the cart does not hold yet), then open the cart.
       preorder: function (list) {
-        addMissing(list)
+        if (once) addMissing(list)
+        else PilrCart.addMany(list)
         PilrCart.openDrawer()
       },
     }
