@@ -69,27 +69,18 @@ fetch('/api/preorder-count')
   .then((d) => { if (d && typeof d.claimed === 'number') render(d.claimed, Number(d.goal) || GOAL) })
   .catch(() => {})
 
-// "ADD TO CART" becomes "PRE-ORDER" (the main button also shows the price when it has none of its own).
+// The buttons read "ADD TO CART". The main button also shows the price after it ("ADD TO CART — $24"),
+// except one that carries data-no-price (the Full Stack one).
 function titlePrice() {
   const el = document.querySelector('.product-title-price')
   const m = el && el.textContent.match(/\$\s?[\d.,]+/)
   return m ? m[0].replace(/\s/g, '') : ''
 }
 function relabel(btn, withPrice) {
-  const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT)
-  let node
-  let changed = false
-  while ((node = walker.nextNode())) {
-    if (/ADD TO CART/i.test(node.nodeValue)) {
-      // a button can carry its own full label (the Full Stack one: "PRE-ORDER — $54.40 WITH CODE")
-      node.nodeValue = btn.dataset.preorderLabel ? btn.dataset.preorderLabel : node.nodeValue.replace(/ADD TO CART/i, 'PRE-ORDER')
-      changed = !btn.dataset.preorderLabel
-    }
-  }
-  if (changed && withPrice && btn.textContent.trim() === 'PRE-ORDER') {
-    const p = titlePrice()
-    if (p) btn.appendChild(document.createTextNode(' — ' + p))
-  }
+  if (!withPrice || btn.dataset.noPrice !== undefined) return
+  if (btn.textContent.trim() !== 'ADD TO CART') return
+  const p = titlePrice()
+  if (p) btn.appendChild(document.createTextNode(' — ' + p))
 }
 function watch(btn, withPrice) {
   let busy = false
