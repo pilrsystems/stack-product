@@ -82,9 +82,16 @@ function priceText() {
   return titlePrice()
 }
 // btn._priceUsd remembers the US price last written, because pilr-currency.js may rewrite the text into another currency.
+// data-no-price="phone" drops the price on phones only.
+const PHONE = window.matchMedia('(max-width: 600px)')
 function relabel(btn, withPrice) {
-  if (!withPrice || btn.dataset.noPrice !== undefined) return
+  if (!withPrice) return
   const node = btn._priceNode && btn._priceNode.parentNode === btn ? btn._priceNode : null
+  const noPrice = btn.dataset.noPrice
+  if (noPrice !== undefined && (noPrice !== 'phone' || PHONE.matches)) {
+    if (node) { node.remove(); btn._priceNode = null }
+    return
+  }
   const label = Array.from(btn.childNodes).filter((n) => n !== node).map((n) => n.textContent).join('').trim()
   if (label !== 'ADD TO CART') return
   const p = priceText()
@@ -110,4 +117,5 @@ function watch(btn, withPrice) {
 document.querySelectorAll('.product-btn-add').forEach((b) => watch(b, true))
 document.querySelectorAll('.product-sticky-cta').forEach((b) => watch(b, false))
 // The code was applied or removed: the main button's price follows.
+PHONE.addEventListener('change', () => document.querySelectorAll('.product-btn-add').forEach((b) => relabel(b, true)))
 window.addEventListener('pilr:offer-price', () => document.querySelectorAll('.product-btn-add').forEach((b) => relabel(b, true)))

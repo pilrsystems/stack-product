@@ -41,7 +41,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 </head>
-<body class="system-page">
+<body class="system-page has-buybox">
 
   <!-- NAV -->
   <nav class="nav">
@@ -69,7 +69,7 @@
                   <div class="nav-drop-img nav-drop-img--bottom"><img width="605" height="708" src="images/lifestyle_section/Hand Render-r2.webp" srcset="images/lifestyle_section/nav-hand-render-240.webp 240w" sizes="112px" alt="Full Stack" loading="lazy" decoding="async"></div>
                   <div class="nav-drop-text">
                     <span class="nav-drop-title">Full Stack</span>
-                    <span class="nav-drop-desc">One of each pod. Save $16.</span>
+                    <span class="nav-drop-desc">One of each pod. Save 35%.</span>
                   </div>
                 </a>
                 <a href="/catalog#section-single-pods" class="nav-drop-card nav-drop-desktop">
@@ -241,9 +241,10 @@
           <div id="system-summary-content" class="system-summary-content">
             <p class="system-empty-state">Select your supplements to build your system.</p>
           </div>
+<!--@include partials/buy-box.html-->
 <!--@include partials/preorder-includes.html product="build-your-system"-->
-<!--@include partials/black-friday-button.html-->
           <button type="button" class="btn btn--dark system-cta" id="system-add-to-cart-btn" disabled>Add to cart</button>
+          <!--@include partials/buy-box-ship.html-->
           <!-- Same Details dropdown as the product pages -->
           <div class="product-info-sections">
             <div class="product-accordion">
@@ -252,8 +253,9 @@
                 <span class="product-accordion-icon">+</span>
               </button>
               <div class="product-accordion-panel">
-                <p class="bc-material-note">Eastman Tritan TX1001 copolyester, cleared by the FDA for repeated-use food contact (21 CFR 174.5(d)(5), FCN No. 1041). BPA-free and food-safe.</p>
+                <div class="bc-spec-row"><span>Material</span><span>PCTG Eastman Tritan&trade; TX1001</span></div>
                 <div class="bc-spec-row"><span>Internal volume</span><span>2.78 / 4.78 / 6.11 fl oz</span></div>
+                <div class="bc-spec-row"><span>Compliance</span><span>BPA-FREE</span></div>
                 <div class="bc-spec-row"><span>Care</span><span>Rinse with warm water and dish soap</span></div>
               </div>
             </div>
@@ -385,10 +387,11 @@
     })
     navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu))
   </script>
-  <script src="./pilr-pricing.js?v=20261204a"></script>
+  <script src="./pilr-pricing.js?v=20261210e"></script>
+  <script src="./pilr-buybox.js?v=20261210m"></script>
   <script src="./pilr-storefront.js?v=20261206a"></script>
-  <script src="./pilr-cart.js?v=20261204a"></script>
-  <script src="./pilr-offer.js?v=20261207b"></script>
+  <script src="./pilr-cart.js?v=20261210k"></script>
+  <script src="./pilr-offer.js?v=20261210c"></script>
   <script type="module" src="/src/system-builder.js"></script>
   <script type="module" src="/src/shopify.js"></script>
 

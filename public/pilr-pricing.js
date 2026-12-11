@@ -4,6 +4,9 @@
   var POD_IDS = ['pill-pod', 'hybrid-pod', 'powder-pod']
   var USD = { 'pill-pod': 24, 'hybrid-pod': 28, 'powder-pod': 32, scooper: 11, lid: 9 }
   var SHIPPING_VALUE = 8   // what free shipping is shown as worth ("$8" struck through); the one place to change it
+  // The whole site is this much off, on top of the pod tiers. At checkout Shopify does it with an AUTOMATIC order
+  // discount (no code), set to combine with the pod and free-gift discounts. This number must match it. 0 turns it off.
+  var SITE_PERCENT = 20
   var TIER_PERCENT = [0, 0, 10, 19.07, 22, 25, 28]   // by total pods, 6+ capped; 19.07 makes one of each exactly $68.00
 
   function percentFor(pods) { return TIER_PERCENT[Math.min(pods, TIER_PERCENT.length - 1)] }
@@ -40,11 +43,16 @@
     var s = scale(currency)
     return floorPercent(Math.round(amount * s), percent) / s
   }
+  // What an amount costs after the site-wide discount (rounded as Shopify rounds it).
+  function sale(amount, currency) {
+    var s = scale(currency)
+    return Math.round((amount - codeDiscount(amount, SITE_PERCENT, currency)) * s) / s
+  }
   // Free with pods: one lid for every 3 pods (rounded up); one scooper when there is a Powder Pod.
   function gifts(qty) {
     var count = POD_IDS.reduce(function (n, id) { return n + (qty[id] || 0) }, 0)
     return { lid: Math.ceil(count / 3), scooper: qty['powder-pod'] > 0 ? 1 : 0 }
   }
 
-  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, SHIPPING_VALUE: SHIPPING_VALUE, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, gifts: gifts }
+  global.PilrPricing = { POD_IDS: POD_IDS, USD: USD, SHIPPING_VALUE: SHIPPING_VALUE, TIER_PERCENT: TIER_PERCENT, percentFor: percentFor, pods: pods, codeDiscount: codeDiscount, SITE_PERCENT: SITE_PERCENT, sale: sale, scale: scale, gifts: gifts }
 })(typeof window !== 'undefined' ? window : globalThis)

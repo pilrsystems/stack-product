@@ -1597,7 +1597,7 @@ function makeAddonRow(id, chevron) {
     <button class="sys-acc-header">
       <span class="sys-acc-dot"></span>
       <span class="sys-acc-name">${name}</span>
-      <span class="sys-acc-price">${formatPrice(addon.price * qty)}</span>
+      <span class="sys-acc-price">${priceWithStrike(addon.price * qty, addon.price * qty)}</span>
       ${chevron}
     </button>
     <div class="sys-acc-body">
@@ -1653,7 +1653,7 @@ function updateSummary(pillPods, hybridPods, powderPods) {
         <button class="sys-acc-header">
           <span class="sys-acc-dot"></span>
           <span class="sys-acc-name"><span class="sys-acc-bundle-badge">Best Value</span>The Full Stack</span>
-          <span class="sys-acc-price"><span class="sys-acc-price-strike">${formatPrice(CLASSIC_STACK_LIST_PRICE)}</span>${formatPrice(CLASSIC_STACK.price)}</span>
+          <span class="sys-acc-price">${priceWithStrike(CLASSIC_STACK.price, CLASSIC_STACK_LIST_PRICE)}</span>
           ${chevron}
         </button>
         <div class="sys-acc-body">
@@ -1734,9 +1734,7 @@ function updateSummary(pillPods, hybridPods, powderPods) {
     const salePrice = priced.lines[POD_CART_ID[podName]].unit
     cartTotal += salePrice
     listTotal += listPrice
-    const priceHtml = discount > 0
-      ? `<span class="sys-acc-price"><span class="sys-acc-price-strike">${formatPrice(listPrice)}</span>${formatPrice(salePrice)}</span>`
-      : `<span class="sys-acc-price">${formatPrice(listPrice)}</span>`
+    const priceHtml = `<span class="sys-acc-price">${priceWithStrike(salePrice, listPrice)}</span>`
     return `<div class="sys-acc-row">
       <button class="sys-acc-header">
         <span class="sys-acc-dot"></span>
@@ -1856,21 +1854,20 @@ function updateCartButton() {
   btn.disabled = totalQty === 0
   updateTitlePrice()
   updateOfferLine(totalQty)
-  setCartButtonLabel(btn, totalQty)
+  setCartButtonLabel(btn)
   offer?.sync()   // may announce the unlocked price, which sets the label again (see the listener below)
 }
 
-// "Add to cart" and what the chosen system costs: the same amount as the price by the title, so the discounted one
-// while the code is applied (window.PilrOfferPrice, set by public/pilr-offer.js).
-function setCartButtonLabel(btn, totalQty) {
-  const shown = typeof window.PilrOfferPrice === 'number' ? window.PilrOfferPrice : currentCartTotal
-  const price = Math.round(shown * 100) / 100
-  btn.textContent = totalQty > 0 && price > 0 ? 'Add to cart — ' + formatPrice(price) : 'Add to cart'
+// A row's price, with the undiscounted one crossed out when it is lower.
+function priceWithStrike(now, list) {
+  const price = window.PilrBuyBox ? window.PilrBuyBox.sale(now) : now
+  return (price < list ? `<span class="sys-acc-price-strike">${formatPrice(list)}</span>` : '') + formatPrice(price)
 }
-window.addEventListener('pilr:offer-price', () => {
-  const btn = document.getElementById('system-add-to-cart-btn')
-  if (btn) setCartButtonLabel(btn, currentPodCounts.pillPods + currentPodCounts.hybridPods + currentPodCounts.powderPods + addonQtyTotal())
-})
+
+// The price is in the buy box above, so the button only says what it does.
+function setCartButtonLabel(btn) {
+  btn.textContent = 'Add to cart'
+}
 
 // What the chosen system adds to the cart, for the Add to cart and Black Friday buttons: [{ product, quantity }]
 function systemSelection() {
@@ -1910,7 +1907,7 @@ function systemSelection() {
 }
 
 // Black Friday button (public/pilr-offer.js)
-offer = document.getElementById('bf-offer-btn') && window.PilrOffer ? window.PilrOffer(systemSelection, () => ({
+offer = window.PilrOffer ? window.PilrOffer(systemSelection, () => ({
   el: document.getElementById('sys-title-price'), now: currentCartTotal, list: currentCartListTotal,
 }), () => [{ el: document.getElementById('system-add-to-cart-btn'), list: systemSelection() }]) : null
 

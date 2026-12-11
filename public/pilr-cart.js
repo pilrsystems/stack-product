@@ -105,9 +105,6 @@
   }
 
   function saveCart(cart) {
-    // Emptying the cart takes the promo code off, so it has to be unlocked again.
-    if (!cart.items.length) dropPromo()
-    else applyUnlock(cart)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cart))
     global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: cart }))
   }
@@ -201,16 +198,9 @@
     try {
       const S = global.PilrStorefront
       const variants = S.variantsFor(global.location.hostname)
-      const promo = getPromo()
-      const made = await S.createCart({ items: getCart().items, variants, code: promo && promo.code, attributes: await getAttributes(), country: countryCode() })
-      const refused = promo && !made.cart.discountCodes.some(d => d.applicable && d.code.toUpperCase() === promo.code.toUpperCase())
-      if (refused) { reset(); if (isHouseCode(promo.code)) clearUnlock(); setPromo(null); alert('That promo code cannot be used on this cart. It has been removed.'); return }
-      const check = S.compare(made.cart, made.input, variants, promo && promo.percent)
-      // A code that cannot be combined with other discounts can push out the free-gift discount.
-      if (promo && !check.giftsFree) { reset(); if (isHouseCode(promo.code)) clearUnlock(); setPromo(null); alert('That promo code cannot be combined with your free gifts. It has been removed.'); return }
-      // Other codes have their own rules (some replace the pod discounts), so only the site's own pricing is compared.
-      const comparable = !promo || isHouseCode(promo.code)
-      if (!check.complete || !check.giftsFree || (comparable && check.shopify > check.expected + 0.001)) throw new Error('cart does not match: ' + JSON.stringify(check))
+      const made = await S.createCart({ items: getCart().items, variants, attributes: await getAttributes(), country: countryCode() })
+      const check = S.compare(made.cart, made.input, variants, P_.SITE_PERCENT)
+      if (!check.complete || !check.giftsFree || check.shopify > check.expected + 0.001) throw new Error('cart does not match: ' + JSON.stringify(check))
       trackClarityCheckout()
       global.location.href = made.cart.checkoutUrl
     } catch (err) {
@@ -279,130 +269,19 @@
     return money2(getCart().items.reduce((sum, i) => sum + i.price * i.quantity, 0))
   }
 
-  // Promo code applied in the cart. ANY Shopify discount code works: the cart is sent to Shopify with the code, and
-  // Shopify's answer (does it apply, and what does the cart then cost) is what we show. Shopify applies the code again
-  // at checkout. The code is kept in the browser so it survives page changes: { code, percent? }
-  const PROMO_KEY = 'pilr-promo'
-  const HOUSE_CODE = 'FIRST1000'   // the site's own offer: its percentage is known, so it can be shown at once
-  const HOUSE_PERCENT = 20
-  const isHouseCode = code => String(code || '').toUpperCase() === HOUSE_CODE
-  function getPromo() {
-    try { return JSON.parse(localStorage.getItem(PROMO_KEY)) || null } catch (_) { return null }
-  }
-  function setPromo(p) {
-    try { if (p) localStorage.setItem(PROMO_KEY, JSON.stringify(p)); else localStorage.removeItem(PROMO_KEY) } catch (_) {}
-    if (!p) quote = null
-    global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
+  // What the site-wide discount takes off the cart.
+  function getSiteDiscount() {
+    return P_.codeDiscount(getCartTotal(), P_.SITE_PERCENT, currencyCode())
   }
 
-  // The unlock popup (src/unlock-popup.js) saves its own flag, { until: time }. While it lasts, FIRST1000 goes on as soon
-  // as the cart holds something and no code is on it. "Remove", or checkout refusing the code, clears the flag.
-  const UNLOCK_KEY = 'pilr-unlocked'
-  function isUnlocked() {
-    try { return JSON.parse(localStorage.getItem(UNLOCK_KEY)).until > Date.now() } catch (_) { return false }
-  }
-  function clearUnlock() {
-    try { localStorage.removeItem(UNLOCK_KEY) } catch (_) {}
-  }
-  // Puts the code on `cart` if the flag calls for it. True when it did.
-  function applyUnlock(cart) {
-    if (!cart.items.length || getPromo() || !isUnlocked()) return false
-    try { localStorage.setItem(PROMO_KEY, JSON.stringify({ code: HOUSE_CODE, percent: HOUSE_PERCENT })) } catch (_) { return false }
-    return true
-  }
-  // The flag was just set (this page or another tab), or the page came back from the back button.
+  // The cart has no promo code box: codes are typed at Shopify's checkout.
+  // The email popup calls this after a signup: redraw the cart.
   function refreshUnlock() {
-    applyUnlock(getCart())
     global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
   }
-  global.addEventListener('storage', e => { if (e.key === UNLOCK_KEY && e.newValue) refreshUnlock() })
-  global.addEventListener('pageshow', e => { if (e.persisted && applyUnlock(getCart())) refreshUnlock() })
-
-  let quote = null          // Shopify's last answer: { key, applicable, total, currency }
-  let quoting = ''          // the key being asked about right now
-  let quoteFailed = ''      // the key Shopify could not be asked about
   const countryCode = () => {
     const c = global.PilrCurrency ? global.PilrCurrency.country() : ''
     return /^[A-Z]{2}$/.test(c) ? c : ''
-  }
-  const quoteKey = (code, items) => JSON.stringify([code.toUpperCase(), countryCode(), currencyCode(), items.map(i => i.id + ':' + i.quantity).sort()])
-
-  // A throwaway Shopify cart with these items and this code. Nothing is ordered and no code use is counted.
-  async function askShopify(code, items) {
-    const S = global.PilrStorefront
-    const variants = S.variantsFor(global.location.hostname)
-    const made = await S.createCart({ items, variants, code, country: countryCode() })
-    const found = made.cart.discountCodes.find(d => d.code.toUpperCase() === code.toUpperCase())
-    const check = S.compare(made.cart, made.input, variants)
-    return { key: quoteKey(code, items), applicable: !!(found && found.applicable) && check.giftsFree, total: check.shopify, currency: check.currency }
-  }
-
-  // Asks again whenever the cart, country or code has changed since Shopify's last answer.
-  function refreshQuote() {
-    const p = getPromo()
-    const items = getCart().items
-    if (!p || !items.length) return
-    const key = quoteKey(p.code, items)
-    if ((quote && quote.key === key) || quoting === key || quoteFailed === key) return
-    quoting = key
-    askShopify(p.code, items).then(q => { if (quoting === key) { quote = q; quoteFailed = '' } })
-      .catch(() => { if (quoting === key) quoteFailed = key })
-      .then(() => {
-        if (quoting !== key) return
-        quoting = ''
-        global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
-      })
-  }
-  global.addEventListener('pilr:cart-updated', refreshQuote)
-  global.addEventListener('DOMContentLoaded', refreshQuote)
-
-  // 'applied' | 'checking' | 'not-applicable' | 'unknown' (Shopify could not be reached)
-  function getPromoState() {
-    const p = getPromo()
-    if (!p) return null
-    const key = quoteKey(p.code, getCart().items)
-    if (quote && quote.key === key) return quote.applicable ? 'applied' : 'not-applicable'
-    return quoteFailed === key ? 'unknown' : 'checking'
-  }
-  // Amount the promo takes off what the site shows (0 when no code is applied).
-  function getPromoDiscount() {
-    const p = getPromo()
-    if (!p) return 0
-    const state = getPromoState()
-    if (state === 'not-applicable') return 0
-    if (state === 'applied' && quote.currency === currencyCode()) return Math.max(0, money2(getCartTotal() - quote.total))
-    // FIRST1000 while Shopify is answering: the known percentage.
-    return p.percent ? P_.codeDiscount(getCartTotal(), p.percent, currencyCode()) : 0
-  }
-  let promoMessage = ''
-  function dropPromo() {
-    promoMessage = ''
-    quote = null
-    try { localStorage.removeItem(PROMO_KEY) } catch (_) {}
-  }
-  // extra: [{ product, quantity }] about to be added (a button that applies a code and adds pods in one click).
-  async function applyPromoCode(code, extra) {
-    code = String(code || '').trim()
-    if (!code) { promoMessage = 'Enter a code.'; return }
-    try {
-      const items = getCart().items.map(i => ({ id: i.id, quantity: i.quantity }))
-      expandList(extra || []).forEach(w => items.push({ id: w.product.id, quantity: w.quantity }))
-      if (!items.length) { promoMessage = 'Add an item first, then apply your code.' }
-      else {
-        const answer = await askShopify(code, items)
-        if (answer.applicable) {
-          promoMessage = ''
-          quote = answer
-          quoteFailed = ''
-          setPromo({ code: code.toUpperCase(), ...(isHouseCode(code) ? { percent: HOUSE_PERCENT } : {}) })
-          return
-        }
-        promoMessage = 'That code is not valid for this cart.'
-      }
-    } catch (_) {
-      promoMessage = 'Could not check that code. Please try again.'
-    }
-    global.dispatchEvent(new CustomEvent('pilr:cart-updated', { detail: getCart() }))
   }
 
   function clearCart() {
@@ -465,13 +344,14 @@
   // used by both cart.html's full-page list and the nav cart drawer so the
   // two views can never drift from each other.
   function getItemDisplay(item) {
-    const lineTotal = money2(item.price * item.quantity)
-    const lineListTotal = item.listPrice != null ? money2(item.listPrice * item.quantity) : null
+    const finals = getLineFinals()
+    const lineTotal = item.id in finals ? finals[item.id] : money2(item.price * item.quantity)
+    const lineListTotal = money2((item.listPrice != null ? item.listPrice : item.price) * item.quantity)
     return {
       href: PRODUCT_PAGE_BY_ID[item.id] || null,
       lineTotal,
       lineListTotal,
-      hasDiscount: lineListTotal != null && lineListTotal > lineTotal,
+      hasDiscount: lineListTotal > lineTotal,
     }
   }
 
@@ -635,7 +515,7 @@
           '<span class="cart-drawer-perk-icon">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="20 7 9.5 17.5 4 12" stroke="#7a8a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
           '</span>' +
-          '<span class="cart-drawer-perk-text">Pre-orders get FREE shipping! <s>$' + P_.SHIPPING_VALUE + '</s></span>' +
+          '<span class="cart-drawer-perk-text">Pre-orders get FREE shipping!</span>' +
         '</div>'
       )
     }
@@ -726,6 +606,27 @@
     scooper: { id: 'travel-scooper', title: 'Travel Scooper', image: 'images/lifestyle_section/Scooper.webp' },
   }
   // -> { gifts: rows with free units, offer: rows to buy from zero, merged: ids of paid lines shown in a gift row }
+  // What each line costs once the site-wide discount is spread over the cart: { id: amount }. Shared out in whole
+  // cents, so the lines always add up to the total shown.
+  function getLineFinals() {
+    const items = getCart().items
+    const s = P_.scale(currencyCode())
+    const minor = items.map(i => Math.round(i.price * s) * i.quantity)
+    const sum = minor.reduce((a, b) => a + b, 0)
+    const target = sum - Math.round(getSiteDiscount() * s)
+    const shares = minor.map((m, n) => ({ n, exact: sum ? m * target / sum : 0 }))
+    const out = shares.map(x => Math.floor(x.exact))
+    let left = target - out.reduce((a, b) => a + b, 0)
+    shares.sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact))).forEach(x => { if (left > 0) { out[x.n]++; left-- } })
+    return items.reduce((all, i, n) => { all[i.id] = out[n] / s; return all }, {})
+  }
+  // The whole pre-order offer on this cart (pod tiers and the site-wide discount together): undiscounted total,
+  // what comes off it, and that as a percentage. The percentage follows what is in the cart.
+  function getOffer() {
+    const list = money2(getCart().items.reduce((sum, i) => sum + (i.listPrice != null ? i.listPrice : i.price) * i.quantity, 0))
+    const off = money2(list - (getCartTotal() - getSiteDiscount()))
+    return { list, off, percent: list ? Math.round(off / list * 100) : 0 }
+  }
   // A row: { id, title, image, free, quantity, total, listTotal, note }
   function getExtraRows(items) {
     const list = items || getCart().items
@@ -741,11 +642,11 @@
       if (free) {
         const quantity = free + paid
         if (paid) out.merged.push(p.id)
-        out.gifts.push({ ...p, free, quantity, total: money2(price * paid), listTotal: money2(price * quantity),
-          note: paid ? free + ' free + ' + paid + ' extra at ' + formatMoney(price) : '' })
+        out.gifts.push({ ...p, free, quantity, total: paid ? getLineFinals()[p.id] || 0 : 0, listTotal: money2(price * quantity),
+          note: paid ? free + ' free + ' + paid + ' extra at ' + formatMoney(P_.sale(price, currencyCode())) : '' })
       } else if (kind === 'scooper' && !paid) {
         // No Powder Pod, so no free scooper: offer one. Once bought it is an ordinary line in "Your Items".
-        out.offer.push({ ...p, free: 0, quantity: 0, total: price, listTotal: null, note: '' })
+        out.offer.push({ ...p, free: 0, quantity: 0, total: P_.sale(price, currencyCode()), listTotal: price, note: '' })
       }
     })
     return out
@@ -802,12 +703,9 @@
   // The offer price, with the full price struck through next to it when a
   // bundle discount applies (i.e. the cart already has pods in it).
   function offerPriceHtml(id) {
-    const price = offerPrice(id)
+    const price = P_.sale(offerPrice(id), currencyCode())
     const base = priceOf(id)
-    if (price < base) {
-      return formatMoney(price) + '<span class="cart-item-price-strike">' + formatMoney(base) + '</span>'
-    }
-    return formatMoney(price)
+    return (price < base ? '<span class="cart-item-price-strike cart-item-price-strike--before">' + formatMoney(base) + '</span>' : '') + formatMoney(price)
   }
 
   function offersHtml() {
@@ -843,12 +741,6 @@
       '</div>'
     )
   }
-
-  // Every renderDrawer() call rebuilds the footer's innerHTML from scratch
-  // (quantities/subtotal have to, to stay current) — tracked separately so
-  // the promo accordion doesn't silently re-collapse on the next qty or
-  // remove click just because its DOM got replaced.
-  const promoOpen = true   // the promo box is always open (no click needed)
 
   // Every description in the drawer is one line, all in the same size: the size is
   // the largest one (up to 12px) at which the longest description still fits
@@ -911,58 +803,20 @@
     html += offersHtml()
     body.innerHTML = html
 
-    const promo = getPromo()
-    const state = getPromoState()
-    const safeCode = promo ? String(promo.code).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';') : ''
-    const pill = !promo ? ''
-      : state === 'not-applicable' ? safeCode + ' does not apply to this cart'
-      : state === 'unknown' ? safeCode + ' will be checked at checkout'
-      : isHouseCode(promo.code) ? 'Extra ' + HOUSE_PERCENT + '% off unlocked'
-      : state === 'checking' ? 'Checking ' + safeCode + '…'
-      : safeCode + ' applied'
-    const promoHtml = promo
-      ? '<div class="cart-drawer-promo-applied"><span' + (state === 'not-applicable' ? ' class="is-off"' : '') + '>' + pill + '</span>' +
-          '<button type="button" id="cart-drawer-promo-remove">Remove</button></div>'
-      : '<div class="cart-drawer-promo' + (promoOpen ? ' open' : '') + '" id="cart-drawer-promo">' +
-          '<div class="cart-drawer-promo-head">' +
-            '<button type="button" class="cart-drawer-promo-toggle" id="cart-drawer-promo-toggle">' +
-              '<span>Have a promo code?</span>' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' +
-            '</button>' +
-            '<button type="button" class="cart-drawer-offer-btn" id="cart-drawer-offer-btn">Use &ldquo;<strong>FIRST1000</strong>&rdquo; for extra 20% off</button>' +
-          '</div>' +
-          '<div class="cart-drawer-promo-body">' +
-            '<div class="cart-drawer-promo-body-inner">' +
-              '<div class="cart-drawer-promo-row">' +
-                '<input type="text" id="cart-drawer-promo-input" placeholder="Enter code" autocapitalize="characters" />' +
-                '<button type="button" id="cart-drawer-promo-apply">Apply</button>' +
-              '</div>' +
-              '<p class="cart-drawer-promo-msg" id="cart-drawer-promo-msg">' + promoMessage + '</p>' +
-            '</div>' +
-          '</div>' +
-        '</div>'
-    const promoDiscount = getPromoDiscount()
+    const siteDiscount = getSiteDiscount()
+    const offer = getOffer()
     footer.innerHTML =
-      promoHtml +
-      (promoDiscount ? '<div class="cart-drawer-discount"><span>Promo (' + safeCode + ')</span><span>&minus;' + formatMoney(promoDiscount) + '</span></div>' : '') +
+      // two lines: what it costs without the offer (crossed out), then the total with the offer's percentage beside it
+      (offer.off > 0 ? '<div class="cart-drawer-discount"><span>Subtotal</span><s class="cart-was">' + formatMoney(offer.list) + '</s></div>' : '') +
       '<div class="cart-drawer-subtotal">' +
         '<span>Total</span>' +
-        '<span>' + formatMoney(getCartTotal() - promoDiscount) + '</span>' +
+        '<span class="cart-total-side">' + (offer.off > 0 ? '<span class="cart-offer-pill">Pre-order · ' + offer.percent + '% off</span>' : '') +
+          '<span>' + formatMoney(getCartTotal() - siteDiscount) + '</span></span>' +
       '</div>' +
+      '<p class="cart-offer-limit">Pre-order offer limited to the first 1,000 customers</p>' +
       '<button type="button" class="cart-drawer-checkout-btn" id="cart-drawer-checkout-btn">Checkout</button>' +
       '<p class="cart-drawer-refund-note">Pre-orders can be cancelled anytime before they ship for a full refund. <a href="/pre-order-refund-policy" target="_blank" rel="noopener">Pre-order refund policy</a></p>'
 
-    const promoApply = document.getElementById('cart-drawer-promo-apply')
-    if (promoApply) {
-      const input = document.getElementById('cart-drawer-promo-input')
-      const go = async () => { promoApply.disabled = true; promoApply.textContent = '…'; await applyPromoCode(input.value); renderDrawer() }
-      promoApply.addEventListener('click', go)
-      input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go() } })
-    }
-    const remove = document.getElementById('cart-drawer-promo-remove')
-    if (remove) remove.addEventListener('click', () => { promoMessage = ''; clearUnlock(); setPromo(null); renderDrawer() })
-    const offerBtn = document.getElementById('cart-drawer-offer-btn')
-    if (offerBtn) offerBtn.addEventListener('click', async () => { offerBtn.disabled = true; await applyPromoCode('FIRST1000'); renderDrawer() })
     document.getElementById('cart-drawer-checkout-btn').addEventListener('click', () => {
       startCheckout(document.getElementById('cart-drawer-checkout-btn'))
     })
@@ -1003,13 +857,9 @@
     startCheckout,
     formatMoney,
     getItemDisplay,
-    getPromo,
-    getPromoDiscount,
-    housePercent: HOUSE_PERCENT,
-    isUnlocked,
+    getSiteDiscount,
+    getOffer,
     refreshUnlock,
-    // Applies a code from a page button; resolves to '' on success, otherwise the message to show.
-    applyPromo: async (code, extra) => { await applyPromoCode(code, extra); return promoMessage },
     openDrawer,
     closeDrawer,
   }
@@ -1051,9 +901,7 @@
   if (SHOPIFY_VIEWS.includes(viewedId)) whenPricesSettled(() => shopifyEvent('product_view', [{ id: viewedId, price: priceOf(viewedId), quantity: 1 }]))
   if (pageName === 'cart') whenPricesSettled(trackViewCart)
   migrateCart()
-  // A code left over from an earlier visit does not stay on an empty cart.
-  if (!getCart().items.length && getPromo()) setPromo(null)
-  applyUnlock(getCart())
+  try { localStorage.removeItem('pilr-promo') } catch (_) {}   // a code saved by the old cart
 })(window)
 
 // Currency picker + country detection (own file so the rates/picker can change without touching the cart).

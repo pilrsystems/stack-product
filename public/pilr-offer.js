@@ -1,14 +1,10 @@
-/* Black Friday button (partials/black-friday-button.html), shared by the product pages.
-   PilrOffer(wanted): `wanted()` returns what the page's Pre-order button would add right now, as
-   [{ product, quantity }]. A click applies FIRST1000 and adds whatever of that is not in the cart yet.
-   `title()` returns { el, now, list }: the page's price at the top, its amount, and its undiscounted amount.
-   While the button shows "Unlocked", that price is replaced by the discounted one, the undiscounted one crossed
-   out, and a 'You saved' tag with the difference.
-   `buttons()` lists the page's Pre-order buttons as [{ el, list }]. A button reads "Added to cart", and
-   keeps reading it, while everything in `list` is in the cart. Every click opens the cart; none doubles an item. */
+/* Shared by the product pages and Build Your System.
+   PilrOffer(wanted): `wanted()` returns what the page's Add to cart button would add right now, as
+   [{ product, quantity }]. `title()` returns { el, now, list }: the page's price at the top, its amount before the
+   site-wide discount, and its undiscounted amount. That price is replaced by the discounted one, the undiscounted
+   one crossed out, and a 'You saved' tag with the difference.
+   `buttons()` lists the page's add buttons as [{ el, list }]. */
 ;(function (global) {
-  var CODE = 'FIRST1000'
-
   function money(n) { return '$' + (Number.isInteger(n) ? n : n.toFixed(2)) }   // US dollars; pilr-currency.js converts the page text
   function cents(n) { return Math.round(n * 100) / 100 }
 
@@ -19,17 +15,6 @@
   // goes back to "ADD TO CART", so a second, third ... unit can be added after the cart is closed.
   global.PilrOffer = function (wanted, title, buttons, opts) {
     var once = !!(opts && opts.once)
-    var btn = document.getElementById('bf-offer-btn')
-    var msg = document.getElementById('bf-offer-msg')
-    var text = msg.textContent
-
-    // On the cart, or unlocked in the popup and waiting for the first item.
-    function applied() {
-      var promo = PilrCart.getPromo()
-      return promo ? String(promo.code).toUpperCase() === CODE : PilrCart.isUnlocked()
-    }
-    var note = btn.querySelector('.bf-offer-sub.bf-offer-unlocked')
-    var noteText = note.textContent
     // The part of `list` the cart does not hold yet, so nothing is ever doubled.
     function missing(list) {
       var items = PilrCart.get().items
@@ -71,10 +56,11 @@
       global.PilrOfferPrice = usd
       try { global.dispatchEvent(new CustomEvent('pilr:offer-price', { detail: { usd: usd } })) } catch (_) {}
     }
-    function showPrice(unlocked) {
+    function showPrice() {
       var t = title && title()
       if (!t || !t.el) return
-      var on = unlocked && t.now > 0
+      if (global.PilrBuyBox) global.PilrBuyBox.render(t.now, t.list, wanted())
+      var on = PilrPricing.SITE_PERCENT > 0 && t.now > 0
       if (!priceBox) {
         priceBox = document.createElement('span')
         priceBox.className = 'bf-price'
@@ -84,7 +70,7 @@
       t.el.classList.toggle('bf-price-replaced', on)
       priceBox.hidden = !on
       if (!on) { priceBox.textContent = ''; announce(null); return }
-      var now = cents(t.now - PilrPricing.codeDiscount(t.now, PilrCart.housePercent))
+      var now = PilrPricing.sale(t.now)
       announce(now)
       var list = cents(Math.max(t.list, t.now))
       priceBox.innerHTML = '<span class="bf-price-line"><b>' + money(now) + '</b><s>' + money(list) + '</s></span>' +
@@ -118,37 +104,20 @@
         }
       })
     }
-    // "Unlocked" whenever the code is applied, on every product page, whatever is selected.
     function sync() {
-      var on = applied()
-      btn.classList.toggle('is-unlocked', on)
-      btn.disabled = on
-      note.textContent = on && !PilrCart.getPromo() ? 'FIRST1000 applies when you add pods' : noteText
-      if (on || wanted().length) msg.textContent = msg.textContent === 'Choose a pod first' ? text : msg.textContent
-      showPrice(on)
+      showPrice()
       showAdded()
     }
 
-    btn.addEventListener('click', async function () {
-      // The code only stays on a cart with something in it (Build Your System with nothing picked yet).
-      if (!wanted().length && !PilrCart.get().items.length) { msg.textContent = 'Choose a pod first'; return }
-      btn.disabled = true
-      msg.textContent = text
-      var error = await PilrCart.applyPromo(CODE, missing(wanted()))
-      if (!error) addMissing(wanted())
-      sync()
-      if (error) msg.textContent = error
-    })
     global.addEventListener('pilr:cart-updated', sync)
     global.addEventListener('storage', sync)
     global.addEventListener('pageshow', sync)
     // the old price changes size with the screen; keep the new one matching it
-    function redraw() { showPrice(btn.classList.contains('is-unlocked')) }
-    global.addEventListener('resize', redraw)
-    global.addEventListener('load', redraw)
-    if (document.fonts) document.fonts.ready.then(redraw)
+    global.addEventListener('resize', showPrice)
+    global.addEventListener('load', showPrice)
+    if (document.fonts) document.fonts.ready.then(showPrice)
     var shownTitle = title && title()
-    if (shownTitle && shownTitle.el && global.ResizeObserver) new ResizeObserver(redraw).observe(shownTitle.el.parentNode)
+    if (shownTitle && shownTitle.el && global.ResizeObserver) new ResizeObserver(showPrice).observe(shownTitle.el.parentNode)
     sync()
 
     return {

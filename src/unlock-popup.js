@@ -1,11 +1,11 @@
 // The unlock popup: email, then phone, then done. Added to its pages by vite.config.js (POPUP_PAGES).
 //
-// An email unlocks 20% off: this saves its own flag, 'pilr-unlocked' = { until }, and public/pilr-cart.js puts FIRST1000
-// on the cart as soon as it holds something. Nothing here sets a price or a discount, and the free gifts are not gated.
+// The 20% off applies to every order whether or not anyone signs up; the "unlock" wording is there to collect sign-ups.
+// Nothing here sets a price or a discount, and the free gifts are not gated.
 //
 // Shown once per visit (a new tab or browser session shows it again, closing it does not hide it for days): sessionStorage
 // 'pilr-popup-shown'. After an email, 'pilr-popup' = { done } stops it for good.
-// Not shown while a code is already on the cart, while the unlock lasts, or when Shopify no longer accepts FIRST1000.
+// Not shown while a code is already on the cart or while the unlock lasts.
 import './unlock-popup.css'
 import { subscribeEmail, subscribeEmailToKlaviyo, subscribePhoneToKlaviyo } from './shopify.js'
 import logoUrl from '../images/logov3-cropped.png'
@@ -13,11 +13,9 @@ import podsUrl from '../images/lifestyle_section/popup-pods.webp'
 import groupUrl from '../images/lifestyle_section/popup-group.webp'
 import scooperUrl from '../images/lifestyle_section/perk-scooper-150.webp'
 
-const CODE = 'FIRST1000'
 const STATE_KEY = 'pilr-popup'
 const UNLOCK_KEY = 'pilr-unlocked'
 const SHOWN_KEY = 'pilr-popup-shown'   // sessionStorage: it has already been on screen in this visit
-const OFFER_KEY = 'pilr-popup-offer'   // sessionStorage: Shopify's answer about the code, asked once per visit
 const DAY = 24 * 60 * 60 * 1000
 const UNLOCK_DAYS = 7
 const DELAY_MS = 5000
@@ -25,7 +23,7 @@ const SCROLL_AFTER_MS = 5000           // scrolling cannot open it sooner than t
 const SCROLL_DEPTH = 0.5
 const RETRY_MS = 3000                  // something else is open: look again
 const SAVE_WAIT_MS = 5000              // longest wait for a sign-up before moving on
-const SCRIPTS = ['/pilr-pricing.js?v=20261204a', '/pilr-storefront.js?v=20261206a']   // for pages without a cart (guides)
+const SCRIPTS = ['/pilr-pricing.js?v=20261210e', '/pilr-storefront.js?v=20261206a']   // for pages without a cart (guides)
 
 function read(store, key) {
   try { return JSON.parse(window[store].getItem(key)) } catch (_) { return null }
@@ -65,24 +63,6 @@ async function needPricing() {
   if (!window.PilrPricing) await loadScript(SCRIPTS[0])
   if (!window.PilrStorefront) await loadScript(SCRIPTS[1])
 }
-// False only when Shopify answers that FIRST1000 does not apply (used up or switched off). No answer is not a refusal.
-// The question is a throwaway cart with one pod: nothing is ordered and no code use is counted. It goes without the visitor's Shopify
-// tracking ids, so it never shows up as that visitor adding to a cart.
-async function offerOpen() {
-  const known = read('sessionStorage', OFFER_KEY)
-  if (known !== null) return known
-  try {
-    const S = window.PilrStorefront
-    const made = await S.createCart({ items: [{ id: 'powder-pod', quantity: 1 }], variants: S.variantsFor(location.hostname), code: CODE, anonymous: true })
-    const found = made.cart.discountCodes.find((d) => d.code.toUpperCase() === CODE)
-    if (!made.cart.lines.nodes.length || !found) return true
-    write('sessionStorage', OFFER_KEY, found.applicable)
-    return found.applicable
-  } catch (_) {
-    return true
-  }
-}
-
 // The shopper's country: the currency picker's, or (pages without it) their saved choice, or what Cloudflare sees.
 async function country() {
   const c = window.PilrCurrency
@@ -155,7 +135,7 @@ function smsScreen(where) {
 }
 // all: the phone number was given. The cart is usually still empty here, so it only says "in your cart" when it has pods.
 function doneScreen(all) {
-  const line = all ? `Your discount code and gifts<br>${hasPods() ? 'are' : 'will be'} in your cart.` : 'Applied when you add your pods.'
+  const line = all ? `Discount applied.<br>Your gifts ${hasPods() ? 'are' : 'will be'} in your cart.` : 'Applied when you add your pods.'
   return `
     <h2 class="up-title up-title--done" id="up-title">${all ? 'Done.' : '20% off unlocked.'}</h2>
     <p class="up-line">${line}</p>
@@ -314,8 +294,8 @@ function arm() {
   let finished = false
   let again = null
   const timer = setTimeout(attempt, DELAY_MS)
-  // Shopify's answer about the code is fetched a little ahead, so the popup is on screen at 5 seconds, not after the question.
-  const ahead = setTimeout(() => { if (eligible()) needPricing().then(offerOpen).catch(() => {}) }, DELAY_MS - 3000)
+  // fetched a little ahead, so the popup is on screen at 5 seconds
+  const ahead = setTimeout(() => { if (eligible()) needPricing().catch(() => {}) }, DELAY_MS - 3000)
   function onScroll() {
     const room = document.documentElement.scrollHeight - window.innerHeight
     if (room > 200 && Date.now() - start >= SCROLL_AFTER_MS && window.scrollY / room >= SCROLL_DEPTH) attempt()
@@ -338,7 +318,6 @@ function arm() {
     working = true
     try {
       await needPricing()
-      if (!(await offerOpen())) { stop(); return }
       const where = await country()
       // things can have changed while waiting
       if (!eligible()) { stop(); return }

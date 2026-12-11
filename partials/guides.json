@@ -19,26 +19,5 @@
       "short": "Pack a Week of Supplements"
     }
   ],
-  "related": {
-    "small-pill-pod": [
-      "travel-with-supplements-tsa-rules",
-      "pack-a-week-of-supplements"
-    ],
-    "large-pill-pod": [
-      "travel-with-supplements-tsa-rules",
-      "pack-a-week-of-supplements"
-    ],
-    "powder-pod": [
-      "creatine-protein-powder-on-a-plane",
-      "travel-with-supplements-tsa-rules"
-    ],
-    "full-stack": [
-      "travel-with-supplements-tsa-rules",
-      "creatine-protein-powder-on-a-plane",
-      "pack-a-week-of-supplements"
-    ],
-    "travel-scooper": [
-      "creatine-protein-powder-on-a-plane"
-    ]
-  }
+  "related": {}
 }

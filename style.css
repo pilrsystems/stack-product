@@ -7799,8 +7799,9 @@ body .sys-panel-body .preorder-perks { margin: 26px 0 36px; }
 .cart-drawer-promo-msg:empty { display: none; }
 
 /* The promo code box in the cart drawer is always open: the heading is just a label */
-.cart-drawer-promo-toggle { pointer-events: none; cursor: default; }
-.cart-drawer-promo-toggle svg { display: none; }
+/* closed: the code field is out of reach of the keyboard too */
+.cart-drawer-promo-body { visibility: hidden; transition: grid-template-rows 0.25s ease, visibility 0.25s; }
+.cart-drawer-promo.open .cart-drawer-promo-body { visibility: visible; }
 
 /* Single Lid note in What's included: longer wording on web, the shorter one on phones */
 .lid-note-web, .lid-note-phone { font-style: normal; }
@@ -8188,3 +8189,123 @@ html[data-defer-nav-imgs] .nav-links:not(.open) .nav-has-dropdown:not(.dropdown-
 @media (max-width: 600px) {
   .pg-main-frame .pg-main-img:not(.is-active) { display: none; }
 }
+
+/* Product pages: pre-order buy box (card, button, ship date), all screen sizes */
+body.has-buybox .fs-desk, body.has-buybox #bf-offer-btn, body.has-buybox .pi-box,
+body.has-buybox .product-title-row .product-title-price, body.has-buybox .product-title-row .bf-price { display: none; }
+body.has-buybox .fs-phone { display: inline; }
+html body.has-buybox #product-info-inner .product-page-title { font-size: clamp(30px, 2.6vw, 36px); font-weight: 700; color: #33414a; }
+html body.has-buybox #product-info-inner .product-page-tagline { white-space: normal; font-size: 15px !important; line-height: 1.5; color: #5e6e7a; }
+
+body.has-buybox .fs-offer { display: block; flex: none; border: 1.5px solid #818e99; border-radius: var(--radius); background: #fff; overflow: hidden; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #33414a; }
+.fs-offer p, .fs-offer ul { margin: 0; padding: 0; }
+.fs-offer .fs-banner { text-align: center; background: #818e99; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; line-height: 1.35; padding: 11px 14px; }
+.fs-body { padding: 16px; }
+.fs-offer .fs-price { display: flex; align-items: baseline; gap: 12px; }
+.fs-price b { font-size: 38px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.fs-price s { font-size: 19px; color: #8a98a0; }
+.fs-save { margin-left: auto; align-self: center; background: #E6EDE3; color: #3a5238; border-radius: var(--radius); padding: 6px 9px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1.2; }
+.fs-offer .fs-off, .fs-offer.is-off .fs-on { display: none; }
+.fs-offer.is-off .fs-off { display: inline; }
+.fs-offer .fs-checks { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E5E4DF; }
+.fs-checks li { display: flex; align-items: center; gap: 12px; font-size: 14.5px; line-height: 1.3; }
+.fs-checks svg { flex: none; }
+.fs-offer .fs-gift-label { margin-top: 18px; margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #5e6e7a; line-height: 1.2; }
+.fs-gift { display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: #ECEDEE; border-radius: var(--radius); }
+.fs-gift img { width: 74px; height: auto; flex: none; }
+.fs-gift div { flex: 1; text-align: center; }   /* FREE and the value sit centred under the name */
+.fs-offer .fs-gift-name { font-size: 14.5px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.fs-offer .fs-gift-price { margin-top: 5px; font-size: 12px; }
+.fs-gift-price b { letter-spacing: .1em; }
+.fs-gift-price s { margin-left: 4px; color: #8a98a0; font-weight: 400; }
+
+html body.has-buybox #product-info-inner button.product-btn-add { flex: none; height: 56px; min-height: 56px; background: #818e99; color: #fff; border-radius: var(--radius); font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+body.has-buybox .fs-trust { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #5e6e7a; }
+
+/* ── Full Stack header spacing, phones. Visible gaps: 28px above the title, 14px under it, 20px above the buy box. ──
+   The numbers below are smaller or larger than that because text boxes have their own space around the letters. */
+@media (max-width: 600px) {
+  body.has-buybox { --fs-top-pad: 7px; --fs-title-text: -12.5px; --fs-text-card: 0px; }
+  html body.has-buybox #product-info-inner { padding-top: var(--fs-top-pad) !important; }
+  html body.has-buybox #product-info-inner .product-page-tagline { margin: var(--fs-title-text) 0 var(--fs-text-card); }
+}
+
+/* Product pages: small dots in front of the product facts */
+body.has-buybox .product-feature-list .product-feature-check { display: none; }
+html body.has-buybox #product-info-inner .product-feature-list li { position: relative; padding-left: 28px; }
+html body.has-buybox #product-info-inner .product-feature-list li::before { content: ''; position: absolute; left: 6px; top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: #7a8a94; }
+
+.fs-offer[hidden], .fs-giftwrap[hidden], .fs-save[hidden] { display: none !important; }
+body.has-buybox #sys-title-price { display: none; }
+html body.has-buybox .sys-panel-body button.system-cta { height: 56px; min-height: 56px; width: 100%; background: #818e99; color: #fff; border: 0; border-radius: var(--radius); font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+body.has-buybox .sys-panel-body .fs-offer { margin: 18px 0 12px; }
+body.has-buybox .sys-panel-body .fs-trust { margin: 14px 0; }
+
+/* wide screens: the line under the title a touch larger than the facts below it */
+@media (min-width: 601px) {
+  html body.has-buybox #product-info-inner .product-page-tagline { font-size: 17px !important; }
+  html body.has-buybox #product-info-inner .product-feature-list li { font-size: 15px; }
+}
+/* scooper and lid: the button fills the row beside the quantity picker */
+html body.has-buybox:is(.page-travel-scooper, .page-single-lid) #product-info-inner button.product-btn-add { flex: 1; }
+
+/* site-wide discount: old price by the title (scooper, lid), and room above the cart discount line */
+.product-title-price s { margin-left: 6px; font-size: .68em; opacity: .65; }
+.cart-drawer-discount { margin-top: 12px; }
+
+/* cart totals: crossed-out subtotal, offer pill beside the total, the limit line above Checkout */
+.cart-was { color: #8f9aa2; text-decoration: line-through; }
+.cart-total-side { display: inline-flex; align-items: center; gap: 8px; }
+.cart-offer-pill { background: #e6ece4; color: #3f503d; border-radius: 3px; padding: 4px 7px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.2; white-space: nowrap; }
+.cart-offer-pill[hidden] { display: none; }
+.cart-offer-limit { margin: 14px 0 0; text-align: center; font-style: italic; font-size: 12px; color: #3f503d; }
+.cart-drawer-checkout-btn, .cart-drawer .cart-offer-limit + .cart-drawer-checkout-btn { background: #818e99; border-radius: 4px; padding-top: 1.05rem; padding-bottom: 1.05rem; }
+.cart-summary .cart-checkout-btn { background: #818e99; border-radius: 4px; margin-top: 12px; }
+.cart-drawer-checkout-btn:hover, .cart-summary .cart-checkout-btn:hover { background: #74818c; }
+.cart-drawer-footer .cart-drawer-checkout-btn { margin-top: 12px; }
+.cart-drawer-footer .cart-drawer-subtotal { align-items: center; }
+.cart-drawer-footer .cart-drawer-refund-note { font-size: 12px; line-height: 1.5; color: #606d79; }
+.cart-drawer-footer .cart-drawer-refund-note { white-space: normal !important; text-align: center; }
+
+/* the cancel note: smaller, two even lines kept in from the button's edges */
+.cart-drawer-footer .cart-drawer-refund-note { font-size: 11px; line-height: 1.45; max-width: 250px; margin-left: auto; margin-right: auto; text-wrap: balance; }
+.cart-drawer-footer .cart-drawer-refund-note a { display: block; margin-top: 4px; }
+/* the crossed-out subtotal, a touch bigger than its label */
+.cart-drawer-footer .cart-was, .cart-summary .cart-was { font-size: 1.12em; }
+/* tighter under Checkout: the cancel note on one line */
+.cart-drawer-footer { padding-bottom: 14px; }
+.cart-drawer-footer .cart-drawer-refund-note { margin-top: 8px; max-width: none; white-space: nowrap !important; font-size: min(11px, 3cqw); line-height: 1.4; }
+.cart-drawer-footer .cart-drawer-refund-note a { margin-top: 2px; }
+/* tighter above Checkout too */
+.cart-drawer-footer { padding-top: 12px; }
+.cart-drawer-footer > .cart-drawer-discount:first-child { margin-top: 0; padding-top: 0; }
+.cart-drawer-footer .cart-drawer-subtotal { margin: 8px 0 0; }
+.cart-drawer-footer .cart-offer-limit { margin-top: 10px; }
+.cart-drawer-footer .cart-drawer-checkout-btn { margin-top: 8px; }
+/* wide screens: the cart's totals, button and note have more room (phones keep the tight version above) */
+@media (min-width: 601px) {
+  .cart-drawer-footer { padding-top: 24px; padding-bottom: 28px; }
+  .cart-drawer-footer .cart-drawer-subtotal { margin-top: 14px; }
+  .cart-drawer-footer .cart-offer-limit { margin-top: 20px; }
+  .cart-drawer-footer .cart-drawer-checkout-btn { margin-top: 16px; }
+  .cart-drawer-footer .cart-drawer-refund-note { margin-top: 18px; font-size: 12px; line-height: 1.7; }
+  .cart-drawer-footer .cart-drawer-refund-note a { margin-top: 6px; }
+}
+/* Add a Pod, Full Stack row: its price sits on the title line, ending at the same edge as the pod prices above and
+   in the same order (crossed-out first). The line under the title has the full width. */
+#product-info-inner .pod-add-row.pod-add-offer-row { display: grid; grid-template-columns: 1fr auto; column-gap: 0.75rem; align-items: baseline; }
+#product-info-inner .pod-add-offer-row .pod-add-row-name { display: contents; }
+#product-info-inner .pod-add-offer-row .pod-add-offer-badge { grid-area: 1 / 1 / 2 / -1; }
+#product-info-inner .pod-add-offer-row .pod-add-offer-title { grid-area: 2 / 1; }
+#product-info-inner .pod-add-offer-row .pod-add-offer-sub { grid-area: 3 / 1 / 4 / -1; }
+#product-info-inner .pod-add-offer-row .pod-add-row-price { grid-area: 2 / 2; display: flex; align-items: baseline; margin: 0; }
+#product-info-inner .pod-add-offer-row .pod-add-row-strike--after { order: -1; margin: 0 0.35rem 0 0; }
+#product-info-inner .pod-add-row.pod-add-offer-row { line-height: 1.3; }
+#product-info-inner .pod-add-offer-row .pod-add-offer-badge { line-height: 1.2; margin-bottom: 2px; }
+#product-info-inner .pod-add-row.pod-add-offer-row { row-gap: 0; }
+
+/* listed prices: crossed-out price, today's price, and the green pre-order bubble under them */
+.shop-price .shop-price-strike { margin-right: 2px; }
+.price-pill { display: inline-block; align-self: flex-start; width: fit-content; margin-top: 6px; padding: 5px 8px; border-radius: 3px; background: #e6ece4; color: #3f503d; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+.product-sticky-price s { margin-right: 4px; font-weight: 400; opacity: .6; }
+.cart-drawer-offer-price .cart-item-price-strike--before { margin: 0 5px 0 0; }
