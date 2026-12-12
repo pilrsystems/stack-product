@@ -8194,15 +8194,15 @@ html[data-defer-nav-imgs] .nav-links:not(.open) .nav-has-dropdown:not(.dropdown-
 body.has-buybox .fs-desk, body.has-buybox #bf-offer-btn, body.has-buybox .pi-box,
 body.has-buybox .product-title-row .product-title-price, body.has-buybox .product-title-row .bf-price { display: none; }
 body.has-buybox .fs-phone { display: inline; }
-html body.has-buybox #product-info-inner .product-page-title { font-size: clamp(30px, 2.6vw, 36px); font-weight: 700; color: #33414a; }
+html body.has-buybox #product-info-inner .product-page-title { font-size: clamp(30px, 2.6vw, 36px); font-weight: 700; color: #5e6e7a; }
 html body.has-buybox #product-info-inner .product-page-tagline { white-space: normal; font-size: 15px !important; line-height: 1.5; color: #5e6e7a; }
 
-body.has-buybox .fs-offer { display: block; flex: none; border: 1.5px solid #818e99; border-radius: var(--radius); background: #fff; overflow: hidden; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #33414a; }
+body.has-buybox .fs-offer { display: block; flex: none; border: 0.75px solid #c0c6cc; border-radius: var(--radius); background: #fff; overflow: hidden; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #33414a; }
 .fs-offer p, .fs-offer ul { margin: 0; padding: 0; }
 .fs-offer .fs-banner { text-align: center; background: #818e99; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; line-height: 1.35; padding: 11px 14px; }
 .fs-body { padding: 16px; }
 .fs-offer .fs-price { display: flex; align-items: baseline; gap: 12px; }
-.fs-price b { font-size: 38px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.fs-price b { font-size: 38px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; color: #5e6e7a; }
 .fs-price s { font-size: 19px; color: #8a98a0; }
 .fs-save { margin-left: auto; align-self: center; background: #E6EDE3; color: #3a5238; border-radius: var(--radius); padding: 6px 9px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1.2; }
 .fs-offer .fs-off, .fs-offer.is-off .fs-on { display: none; }
@@ -8309,3 +8309,8 @@ html body.has-buybox:is(.page-travel-scooper, .page-single-lid) #product-info-in
 .price-pill { display: inline-block; align-self: flex-start; width: fit-content; margin-top: 6px; padding: 5px 8px; border-radius: 3px; background: #e6ece4; color: #3f503d; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
 .product-sticky-price s { margin-right: 4px; font-weight: 400; opacity: .6; }
 .cart-drawer-offer-price .cart-item-price-strike--before { margin: 0 5px 0 0; }
+
+/* Desktop product gallery: the square photo frame never runs past the bottom of the window, so the whole photo shows with a little space under it (all crops stay the same, the square just scales to fit) */
+@media (min-width: 901px) {
+  body .pg-gallery .pg-main { max-width: min(740px, max(440px, calc(100svh - 170px))); }
+}
