@@ -6793,8 +6793,8 @@ input[type="submit"]:focus:not(:focus-visible) { outline: none; }
   body .pg-main-frame { border-radius: 0; width: 100%; }
   /* arrows on the middle left and right of the photo, as well as swiping */
   body .pg-arrow { z-index: 3; width: 24px; height: 48px; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body .pg-arrow--prev { left: calc(1.5rem + 6px); }     /* on the photo, just inside its edge (1.5rem = the margin beside it) */
-  body .pg-arrow--next { right: calc(1.5rem + 6px); }
+  body .pg-arrow--prev { left: 6px; }     /* on the photo, just inside its edge */
+  body .pg-arrow--next { right: 6px; }
   body .pg-thumbs {
     order: 2; width: auto; max-height: none; flex-direction: row; gap: 0.6rem;
     overflow-x: auto; overflow-y: hidden; padding: 0.85rem 1.5rem 0.25rem;
@@ -7811,10 +7811,10 @@ body .sys-panel-body .preorder-perks { margin: 26px 0 36px; }
   .lid-note-phone { display: inline; }
 }
 
-/* ── PHONE: product photo sits inset from the screen edges (smaller, like other mobile shops), same square ratio, our own corner style ── */
+/* ── PHONE: product photo runs edge to edge (no side gutters), same square ratio, square corners; thumbnail strip keeps its 1.5rem margins ── */
 @media (max-width: 600px) {
-  body .pg-main { padding: 8px 1.5rem 0; box-sizing: border-box; }
-  body .pg-swipe, body .pg-main-frame { border-radius: var(--radius); }
+  body .pg-main { padding: 8px 0 0; box-sizing: border-box; }
+  body .pg-swipe, body .pg-main-frame { border-radius: 0; }
   body .pg-main-frame { overflow: hidden; }   /* (the swipe carousel must keep overflow-x: auto, or it can't scroll; its own rounded corners clip it) */
   /* the thumbnail strip starts and stops exactly where the main photo does (it scrolls inside that width instead of running off the screen) */
   body .pg-thumbs { margin: 0 1.5rem; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }

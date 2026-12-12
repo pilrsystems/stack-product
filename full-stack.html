@@ -113,18 +113,6 @@
       .pg-thumbs { width: 56px; }
     }
 
-    /* PHONE: the big gallery photo runs edge to edge (no side gutters), same
-       1:1 square so it just gets a little taller. Thumbnails, title and buy
-       box keep their normal 1.5rem margins. Full Stack page only; the shared
-       phone rule in style.css (inset photo) stays for the other product pages. */
-    @media (max-width: 600px) {
-      body.page-classic-stack .pg-main { padding-left: 0; padding-right: 0; }
-      body.page-classic-stack .pg-swipe,
-      body.page-classic-stack .pg-main-frame { border-radius: 0; }
-      body.page-classic-stack .pg-arrow--prev { left: 6px; }
-      body.page-classic-stack .pg-arrow--next { right: 6px; }
-    }
-
     /* Struck-through original price next to .product-title-price,
        sized like the same pattern already used on catalog cards
        (.shop-price-strike: small, muted, no extra weight). */

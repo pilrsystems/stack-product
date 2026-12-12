@@ -30,7 +30,7 @@ function slideFor(i, stacked) {
   } else if (src && src.tagName === 'IMG') {
     const img = document.createElement('img')
     // same smaller/larger candidates as the page's own photo, so a phone downloads the small one
-    if (src.getAttribute('srcset')) { img.srcset = src.getAttribute('srcset'); img.sizes = '(max-width: 600px) calc(100vw - 48px)' }
+    if (src.getAttribute('srcset')) { img.srcset = src.getAttribute('srcset'); img.sizes = '(max-width: 600px) 100vw' }
     img.src = src.getAttribute('src'); img.alt = src.getAttribute('alt') || ''; img.loading = i < 2 ? 'eager' : 'lazy'; img.draggable = false
     const pos = positionOf(src.getAttribute('style'))
     if (pos) img.style.objectPosition = pos
