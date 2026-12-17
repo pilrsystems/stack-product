@@ -7,3 +7,58 @@
 /hybrid-pod /large-pill-pod 301
 /pill-pod.html /small-pill-pod 301
 /pill-pod /small-pill-pod 301
+
+# Old Shopify-style /pages/... URLs (reported as 404 in Search Console).
+# Cloudflare has no existence check, so instead of one blind /pages/*.html catch-all (which would
+# redirect unknown pages to a 404), every page that exists gets its own rule, with and without .html.
+# /pages/build-your-stack was the old builder page; Build Your System is its current equivalent.
+/pages/build-your-stack /build-your-system 301
+/pages/build-your-stack.html /build-your-system 301
+/pages/about.html /about 301
+/pages/about /about 301
+/pages/build-your-system.html /build-your-system 301
+/pages/build-your-system /build-your-system 301
+/pages/cart.html /cart 301
+/pages/cart /cart 301
+/pages/catalog.html /catalog 301
+/pages/catalog /catalog 301
+/pages/claim.html /claim 301
+/pages/claim /claim 301
+/pages/contact-us.html /contact-us 301
+/pages/contact-us /contact-us 301
+/pages/early-access.html /early-access 301
+/pages/early-access /early-access 301
+/pages/faq.html /faq 301
+/pages/faq /faq 301
+/pages/full-stack.html /full-stack 301
+/pages/full-stack /full-stack 301
+/pages/large-pill-pod.html /large-pill-pod 301
+/pages/large-pill-pod /large-pill-pod 301
+/pages/powder-pod.html /powder-pod 301
+/pages/powder-pod /powder-pod 301
+/pages/pre-order-refund-policy.html /pre-order-refund-policy 301
+/pages/pre-order-refund-policy /pre-order-refund-policy 301
+/pages/privacy-policy.html /privacy-policy 301
+/pages/privacy-policy /privacy-policy 301
+/pages/returns-exchanges.html /returns-exchanges 301
+/pages/returns-exchanges /returns-exchanges 301
+/pages/shipping-information.html /shipping-information 301
+/pages/shipping-information /shipping-information 301
+/pages/shop.html /shop 301
+/pages/shop /shop 301
+/pages/single-lid.html /single-lid 301
+/pages/single-lid /single-lid 301
+/pages/size-guide.html /size-guide 301
+/pages/size-guide /size-guide 301
+/pages/small-pill-pod.html /small-pill-pod 301
+/pages/small-pill-pod /small-pill-pod 301
+/pages/tell-us.html /tell-us 301
+/pages/tell-us /tell-us 301
+/pages/terms-of-service.html /terms-of-service 301
+/pages/terms-of-service /terms-of-service 301
+/pages/the-routine-problem.html /the-routine-problem 301
+/pages/the-routine-problem /the-routine-problem 301
+/pages/travel-scooper.html /travel-scooper 301
+/pages/travel-scooper /travel-scooper 301
+/pages/why-pilr.html /why-pilr 301
+/pages/why-pilr /why-pilr 301
