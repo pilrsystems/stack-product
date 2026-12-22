@@ -241,7 +241,9 @@
       st.d = prune({ n: clean(q.get('utm_content'), 100), e: clean(q.get('utm_term'), 100), c: clean(q.get('utm_campaign'), 100), i: adId, s: clean(source, 20), t: t })
       changed = true
     } else {
-      var rn = clean(q.get('pilr_ad'), 100), re = clean(q.get('pilr_adset'), 100), ri = clean(q.get('pilr_ad_id'), 40), rt = parseTime(q.get('pilr_ad_time'))
+      // A template that prints a missing value as the word None / null / undefined means "blank".
+      var nul = function (v) { return /^(none|null|undefined)$/i.test(v) ? '' : v }
+      var rn = nul(clean(q.get('pilr_ad'), 100)), re = nul(clean(q.get('pilr_adset'), 100)), ri = nul(clean(q.get('pilr_ad_id'), 40)), rt = parseTime(q.get('pilr_ad_time'))
       var fresh = rt > 0 && rt <= t + SKEW && t - rt < AD_MS
       if ((rn || ri) && fresh && !(adOk(st.d, t) && st.d.t >= rt)) {
         st.d = prune({ n: rn, e: re, i: ri, t: rt })

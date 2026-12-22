@@ -621,6 +621,16 @@ await test('path: the real checkout sends it as an order attribute, and the note
   for (const k of ['preorder', 'pilr_gifts', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'landing_page', 'order_source', 'ad_name', 'ad_set', 'last_click', 'attr_via']) assert.ok(attrs[k], k)
 })
 
+await test('restore: Klaviyo printing the word "None" for missing values never creates an ad', async () => {
+  const none = await trip([{ url: restoreUrl({ pilr_ad: 'None', pilr_adset: 'None', pilr_ad_id: 'None', pilr_ad_time: 'None' }) }])
+  assert.equal(pathOf(none.res), 'WELCOME EMAIL')
+  assert.equal(none.res.note, 'WELCOME EMAIL | Pre-order')
+  assert.equal(none.win.PilrAttr.load().d, undefined)
+  const half = await trip([{ url: restoreUrl({ pilr_ad: 'None', pilr_adset: 'NULL', pilr_ad_id: 'undefined', pilr_ad_time: new Date(T0).toISOString() }) }])   // a real time, but every name is blank
+  assert.equal(half.win.PilrAttr.load().d, undefined)
+  assert.equal(pathOf(half.res), 'WELCOME EMAIL')
+})
+
 // ── 6. Klaviyo: the signup never depends on the ad ────────────────────────────────
 await test('Klaviyo signup: ad properties added; falls back to a plain signup; never blocks', async () => {
   const calls = []
