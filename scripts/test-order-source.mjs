@@ -185,11 +185,83 @@ await test('ad older than 7 days is not a Meta ad; just under 7 days still is', 
     const win = open(p, { url: BIO, referrer: 'https://l.instagram.com/' })
     assert.equal((await checkout(win)).note, expected, days + ' days')
   }
-  // and when nothing newer came: the old ad visit is just "other"
+  // and when nothing newer came: it is an EARLIER Meta ad, never a current one
   const p = profile(); open(p, { url: AD }); p.now += 8 * DAY
   const res = await checkout(open(p, { url: `${BASE}/cart` }))
   assert.ok(!res.note.startsWith('META AD'), res.note)
-  assert.equal(find(res, 'ad_name'), undefined)
+  assert.equal(res.note, 'EARLIER META AD: VID-VSL-PRODUCTDEMO-09 | Pre-order')
+})
+
+// ── 2b. earlier Meta ads, and visitors from before this version ─────────────────────
+await test('EARLIER META AD: ad older than 7 days, nothing newer', async () => {
+  const p = profile(); open(p, { url: AD }); p.now += 9 * DAY
+  const res = await checkout(open(p, { url: `${BASE}/cart` }))
+  assert.equal(res.note, 'EARLIER META AD: VID-VSL-PRODUCTDEMO-09 | Pre-order')
+  assert.equal(find(res, 'order_source'), 'EARLIER META AD')
+  assert.equal(find(res, 'ad_name'), 'VID-VSL-PRODUCTDEMO-09')
+  assert.equal(find(res, 'ad_set'), 'Broad US')
+  assert.equal(find(res, 'last_click'), 'facebook / paid / CBO - Dec 11')
+  // an ad_id-only click works the same
+  const q = profile(); open(q, { url: `${BASE}/?ad_id=555&utm_content=IDAD` }); q.now += 9 * DAY
+  assert.equal((await checkout(open(q, { url: `${BASE}/` }))).note, 'EARLIER META AD: IDAD | Pre-order')
+})
+await test('EARLIER META AD: a newer email, bio or other click takes priority', async () => {
+  for (const [url, ref, expected] of [[WELCOME, '', 'WELCOME EMAIL'], [NEWSLETTER, '', 'EMAIL'], [SMS, '', 'TEXT'], [BIO, 'https://l.instagram.com/', 'INSTAGRAM BIO'],
+    [`${BASE}/`, 'https://www.google.com/', 'ORGANIC: Google'], [`${BASE}/?utm_source=partnerx&utm_medium=link`, '', 'OTHER: partnerx']]) {
+    const p = profile(); open(p, { url: AD }); p.now += 9 * DAY
+    const res = await checkout(open(p, { url, referrer: ref }))
+    assert.equal(res.note, expected + ' | Pre-order', expected)
+    assert.equal(find(res, 'ad_name'), undefined, expected + ' should not carry the old ad name')
+  }
+  // a NEW Meta ad click is a current ad again
+  const p = profile(); open(p, { url: AD }); p.now += 9 * DAY
+  assert.ok((await checkout(open(p, { url: AD.replace('VID-VSL-PRODUCTDEMO-09', 'NEW-AD') }))).note.startsWith('META AD: NEW-AD'))
+})
+await test('before-launch visitors: an old cookie with utm_ values and no saved last click or ad', async () => {
+  const plant = (p, o) => p.cookies.set('pilr_attribution', { value: encodeURIComponent(JSON.stringify(o)), expires: 1e15 })
+  const oldMeta = { utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'CBO - Dec 11', utm_content: 'OLD-AD-NAME', referrer: '', landing_page: BASE + '/full-stack?x=1' }
+  // old Meta cookie, then a direct visit: not DIRECT / UNKNOWN, and not a current ad
+  const p = profile(); plant(p, oldMeta)
+  const before = p.cookies.get('pilr_attribution').value
+  const win = open(p, { url: `${BASE}/cart` })
+  const res = await checkout(win)
+  assert.equal(res.note, 'EARLIER META AD: OLD-AD-NAME | Pre-order')
+  assert.equal(find(res, 'order_source'), 'EARLIER META AD')
+  assert.equal(find(res, 'ad_name'), 'OLD-AD-NAME')
+  assert.equal(find(res, 'last_click'), 'facebook / paid / CBO - Dec 11')
+  assert.equal(find(res, 'utm_source'), 'facebook')                        // the original attributes are unchanged
+  // nothing invented: no click time, no ad, nothing written back, nothing sent to Klaviyo
+  const saved = win.PilrAttr.load()
+  assert.equal(saved.l, undefined); assert.equal(saved.d, undefined)
+  assert.equal(p.cookies.get('pilr_attribution').value, before, 'the old cookie is left alone')
+  assert.ok(!p.cookies.has('pilr_src'))
+  assert.equal(JSON.stringify(win.PilrAttr.klaviyoProps()), '{}')
+  // even many days later it is never "within 7 days"
+  p.now += 2 * DAY
+  assert.ok(!(await checkout(open(p, { url: `${BASE}/` }))).note.startsWith('META AD'))
+  // a real new click replaces it
+  assert.equal((await checkout(open(p, { url: BIO, referrer: 'https://l.instagram.com/' }))).note, 'INSTAGRAM BIO | Pre-order')
+})
+await test('before-launch visitors: old Klaviyo cookie, then a direct visit', async () => {
+  const plant = (p, o) => p.cookies.set('pilr_attribution', { value: encodeURIComponent(JSON.stringify(o)), expires: 1e15 })
+  const cases = [
+    [{ utm_source: 'klaviyo', utm_medium: 'email', utm_campaign: 'welcome_flow', utm_content: 'welcome_1_offer' }, 'WELCOME EMAIL'],
+    [{ utm_source: 'klaviyo', utm_medium: 'email', utm_campaign: 'december_sale' }, 'EMAIL'],
+    [{ utm_source: 'klaviyo', utm_medium: 'sms', utm_campaign: 'flash' }, 'TEXT'],
+    [{ utm_source: 'instagram_pilr', utm_medium: 'social', utm_campaign: 'bio', utm_content: 'link_in_bio' }, 'INSTAGRAM BIO'],
+    [{ utm_source: 'google', utm_medium: 'organic' }, 'ORGANIC: Google'],
+    [{ referrer: 'https://www.google.com/', landing_page: BASE + '/' }, 'ORGANIC: Google'],
+    [{ landing_page: BASE + '/faq', referrer: '' }, 'DIRECT / UNKNOWN'],       // an old cookie with no source really is direct
+  ]
+  for (const [cookie, expected] of cases) {
+    const p = profile(); plant(p, { referrer: '', landing_page: BASE + '/', ...cookie })
+    const res = await checkout(open(p, { url: `${BASE}/cart` }))
+    assert.equal(res.note, expected + ' | Pre-order', JSON.stringify(cookie))
+  }
+  // the fallback endpoint carries an old cookie too
+  const win = open(profile(), { url: `${BASE}/cart`, load: ['source'] })
+  const res = await checkout(win, async () => ({ ok: true, json: async () => ({ attributes: [{ key: 'utm_source', value: 'klaviyo' }, { key: 'utm_medium', value: 'email' }, { key: 'utm_campaign', value: 'welcome_flow' }], src: {} }) }))
+  assert.equal(res.note, 'WELCOME EMAIL | Pre-order')
 })
 
 // ── 3. nothing saved, or storage blocked ────────────────────────────────────────

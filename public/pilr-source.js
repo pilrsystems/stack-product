@@ -32,11 +32,23 @@
   }
   function adValid(d, now) { return !!(d && d.t > 0 && d.t <= now + 3e5 && now - d.t < AD_MS && (d.n || d.i)) }
 
+  // A visitor from before this version has only the old cookie (st.a) and no saved last click or ad. Build the last click
+  // from its utm_ values and referrer. It is NOT saved and gets NO time: the old click time is unknown, so it can never
+  // count as a Meta ad from the last 7 days.
+  function legacyClick(st) {
+    var a = st && !st.l && !st.d && st.a
+    if (!a) return null
+    var l = { s: a.utm_source || '', m: a.utm_medium || '', c: a.utm_campaign || '', n: a.utm_content || '', r: clip(a.referrer || '', 80) }
+    return l.s || l.r ? l : null
+  }
+  // A paid Meta click: source facebook/instagram/meta with medium paid, or an ad id.
+  function metaPaid(l) { return !!l && ((/^(facebook|instagram|meta)$/.test(lower(l.s)) && lower(l.m) === 'paid') || !!l.i) }
+
   // st: { a, l, d } as saved by src/attribution.js. Returns the label and the pieces of it.
   function describe(st, now) {
     st = st || {}
     now = now || Date.now()
-    var l = st.l || null, d = adValid(st.d, now) ? st.d : null, kind = kindOf(l)
+    var l = st.l || legacyClick(st), d = adValid(st.d, now) ? st.d : null, kind = kindOf(l)
     var lastClick = ''
     if (l) lastClick = [l.s, l.m, l.c].filter(Boolean).join(' / ') || (l.r ? hostOf(l.r) : '') || (l.f ? 'fbclid only' : '')
     var out = { label: '', order_source: '', ad_name: '', ad_set: '', last_click: lastClick }
@@ -55,6 +67,15 @@
     else if (l) {
       var s = lower(l.s), m = lower(l.m)
       if ((lower(l.c) === 'bio' || lower(l.n) === 'link_in_bio') && /instagram|tiktok/.test(s)) plain = /tiktok/.test(s) ? 'TIKTOK BIO' : 'INSTAGRAM BIO'
+      else if (metaPaid(l)) {
+        // A paid Meta click that is older than 7 days, or whose date is unknown. Anything newer (email, bio, ...) was handled above.
+        var e = st.d || {}
+        out.order_source = 'EARLIER META AD'
+        out.ad_name = e.n || l.n || ''
+        out.ad_set = e.e || l.e || ''
+        out.label = out.order_source + ': ' + (out.ad_name || e.i || l.i || 'unknown')
+        return out
+      }
       else if (s) plain = (platform(s) && !/paid|cpc|ppc/.test(m)) ? 'ORGANIC: ' + platform(s) : 'OTHER: ' + clip(l.s, 60)
       else if (l.r) plain = platform(hostOf(l.r)) ? 'ORGANIC: ' + platform(hostOf(l.r)) : 'OTHER: ' + hostOf(l.r)
       else if (l.f) plain = 'ORGANIC: Instagram / Facebook'   // fbclid alone: Meta, but not proof of an ad
