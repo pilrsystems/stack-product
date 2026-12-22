@@ -121,7 +121,7 @@ function attributionScript() {
         const code = transformSync(readFileSync(resolve(__dirname, 'src/attribution.js'), 'utf8'), { minify: true, target: 'es2018' }).code.trim()
         return [
           { tag: 'script', children: code, injectTo: 'head-prepend' },
-          { tag: 'script', attrs: { src: '/pilr-source.js?v=20261222a', defer: true }, injectTo: 'head' },
+          { tag: 'script', attrs: { src: '/pilr-source.js?v=20261222b', defer: true }, injectTo: 'head' },
         ]
       },
     },
