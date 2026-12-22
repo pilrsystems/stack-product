@@ -20,6 +20,13 @@
         n ad name (utm_content), e ad set (utm_term), c campaign, i ad_id, s source, t click time
       Email links can bring the ad back in a new browser: pilr_ad, pilr_adset, pilr_ad_id, pilr_ad_time.
 
+   Visit path (kept separately, so it can never push out or break the above):
+     pilr_path         cookie + localStorage, 30 days. { s: [steps], u: time }. At most 8 steps, oldest first; with more,
+                       the first and the latest 7 are kept. A step is one REAL new arrival, in the same short shape as l.
+                       Not an arrival: moving between our own pages, coming back from checkout, a refresh, the back
+                       button (even with utm_ values still in the URL), or a direct visit. Naming the steps happens in
+                       public/pilr-source.js with the same rules as the order note.
+
    Nothing here may ever break a page.
 ──────────────────────────────────────────────── */
 ;(function (w) {
@@ -32,7 +39,11 @@
   var STORE = 'pilr_attr'
   var MAX_AGE = 2592000               // 30 days
   var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']
+  var C_PATH = 'pilr_path'
+  var PATH_MAX = 8
+  var PATH_MS = 30 * DAY
   var mem = null                      // what this page last saved (works when cookies and storage are blocked)
+  var pathMem = null
 
   var clip = function (t, n) { return String(t == null ? '' : t).slice(0, n).replace(/[\uD800-\uDBFF]$/, '') }
   // Untrusted text from a link: no HTML, no control characters, limited length.
@@ -112,6 +123,80 @@
     writeStore('sessionStorage', mem)
   }
 
+  // ── the visit path ──────────────────────────────────────────────────────────
+  // One step, cut to a small size. Everything in it is untrusted text.
+  function step(o) {
+    if (!o || typeof o !== 'object') return null
+    var t = +o.t > 0 ? +o.t : 0
+    var x = prune({ s: clean(o.s, 40), m: clean(o.m, 20), c: clean(o.c, 30), n: clean(o.n, 20), i: clean(o.i, 12), f: o.f ? 1 : '', r: clean(o.r, 40), t: t || '' })
+    return x.s || x.m || x.c || x.n || x.i || x.f || x.r ? x : null
+  }
+  var origin = function (u) { try { return new URL(u).origin } catch (e) { return clip(u, 40) } }
+  var sameStep = function (a, b) { return ['s', 'm', 'c', 'n', 'i', 'f', 'r'].every(function (k) { return (a[k] || '') === (b[k] || '') }) }
+
+  function cleanPath(p, t) {
+    if (!p || typeof p !== 'object' || !Array.isArray(p.s)) return null
+    var steps = p.s.map(step).filter(function (x) { return x && !(x.t && t - x.t > PATH_MS) })
+    return { s: steps, u: +p.u > 0 ? +p.u : 0 }
+  }
+  // The newest saved copy (cookie, localStorage or this page), or null if there is none.
+  function readPath(t) {
+    var found = null
+    ;[readCookie(C_PATH), readStore2(C_PATH, 'localStorage'), pathMem].forEach(function (c) {
+      var p = cleanPath(c, t)
+      if (p && (!found || p.u > found.u)) found = p
+    })
+    return found
+  }
+  function readStore2(key, kind) {
+    try { var v = w[kind].getItem(key); return v ? JSON.parse(v) : null } catch (e) { return null }
+  }
+  function writePath(p) {
+    pathMem = p
+    try { w.localStorage.setItem(C_PATH, JSON.stringify(p)) } catch (e) {}
+    var q = p
+    while (q.s.length > 2 && encodeURIComponent(JSON.stringify(q)).length > 1800) q = { s: [q.s[0]].concat(q.s.slice(2)), u: q.u }   // stays small: drops from the middle
+    writeCookie(C_PATH, q, [])
+  }
+
+  // For a visitor who already has saved data but no path yet: start from the saved ad and last click, in time order.
+  // A step with no time stays without one (the old click time is unknown): it is never counted as a recent ad.
+  function seed(st) {
+    var steps = [], a = st && st.a, l = st && st.l, d = st && st.d
+    if (d) steps.push(step({ s: 'meta', m: 'paid', n: d.n, i: d.i, t: d.t }))
+    if (l && !(d && l.t && l.t === d.t)) steps.push(step(l))
+    if (!l && !d && a && (a.utm_source || a.referrer)) steps.push(step({ s: a.utm_source, m: a.utm_medium, c: a.utm_campaign, n: a.utm_content, r: a.referrer ? origin(a.referrer) : '' }))
+    return steps.filter(Boolean).sort(function (x, y) { return (x.t || 0) - (y.t || 0) })
+  }
+
+  // c: { arrival, click, restored, t, prev }. Never lets a problem here reach the rest.
+  function trackPath(c) {
+    var p = readPath(c.t), steps = p ? p.s : seed(c.prev)
+    var changed = !p
+    if (c.arrival) {
+      var add = []
+      // An email link that brought the ad back: the ad comes first, unless this browser already has that ad click.
+      if (c.restored && !steps.some(function (x) { return x.t === c.restored.t && (x.i || x.n) })) add.push(step({ s: 'meta', m: 'paid', n: c.restored.n, i: c.restored.i, t: c.restored.t }))
+      add.push(step(c.click))
+      add.forEach(function (x) {
+        if (!x) return
+        var last = steps[steps.length - 1]
+        if (last && sameStep(last, x)) { if (x.t) last.t = x.t } else steps.push(x)   // the same click again is one step
+      })
+      changed = true
+    }
+    if (steps.length > PATH_MAX) steps = [steps[0]].concat(steps.slice(-(PATH_MAX - 1)))
+    if (changed && steps.length) writePath({ s: steps, u: c.t })
+  }
+  function navType() {
+    try {
+      var n = w.performance.getEntriesByType('navigation')[0]
+      if (n && n.type) return n.type
+      var t = w.performance.navigation && w.performance.navigation.type
+      return t === 1 ? 'reload' : t === 2 ? 'back_forward' : 'navigate'
+    } catch (e) { return 'navigate' }
+  }
+
   // Looks at one page view and updates what is saved. o (for tests): { now, href, referrer }.
   function capture(o) {
     o = o || {}
@@ -122,6 +207,7 @@
     var prev = load()
     var st = { a: prev.a, l: prev.l, d: prev.d, via: prev.via }
     var changed = false
+    var restored = null
 
     var utms = {}, count = 0
     UTM.forEach(function (k) {
@@ -159,12 +245,24 @@
       var fresh = rt > 0 && rt <= t + SKEW && t - rt < AD_MS
       if ((rn || ri) && fresh && !(adOk(st.d, t) && st.d.t >= rt)) {
         st.d = prune({ n: rn, e: re, i: ri, t: rt })
+        restored = st.d
         changed = true
       }
     }
 
     if (changed || !readCookie(C_LEGACY)) save(st)   // also puts the cookie back when only the other copies survived
     else mem = { a: st.a, l: st.l, d: st.d }
+
+    // The path: a step only for a REAL new arrival. Not our own pages or checkout (own referrer), not a reload or the
+    // back button (the URL can still hold utm_ values), not a direct visit. In its own try: it can never affect the above.
+    try {
+      var nav = o.navType || navType()
+      var arrival = (nav === 'navigate' || nav === 'prerender') && !(ref && isOwn(ref)) && !!(count || adId || fb || external)
+      trackPath({
+        t: t, prev: prev, arrival: arrival, restored: restored,
+        click: arrival ? { s: q.get('utm_source'), m: q.get('utm_medium'), c: q.get('utm_campaign'), n: q.get('utm_content'), i: adId, f: fb, r: external ? origin(external) : '', t: t } : null,
+      })
+    } catch (e) { /* the path is optional */ }
     return st
   }
 
@@ -175,6 +273,10 @@
     return prune({ pilr_ad: d.n, pilr_adset: d.e, pilr_ad_id: d.i, pilr_ad_time: new Date(d.t).toISOString() })
   }
 
-  w.PilrAttr = { capture: capture, load: load, adOk: adOk, klaviyoProps: klaviyoProps, AD_MS: AD_MS }
+  w.PilrAttr = {
+    capture: capture, load: load, adOk: adOk, klaviyoProps: klaviyoProps, AD_MS: AD_MS,
+    path: function () { try { var p = readPath(Date.now()); return p ? p.s : [] } catch (e) { return null } },   // null: the path is broken, leave it out
+    seed: function (st) { try { return seed(st) } catch (e) { return [] } },
+  }
   try { capture() } catch (e) { /* tracking must never break a page */ }
 })(window)

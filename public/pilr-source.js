@@ -44,6 +44,50 @@
   // A paid Meta click: source facebook/instagram/meta with medium paid, or an ad id.
   function metaPaid(l) { return !!l && ((/^(facebook|instagram|meta)$/.test(lower(l.s)) && lower(l.m) === 'paid') || !!l.i) }
 
+  // THE one set of rules that names a single click (utm_ values, ad id, fbclid, referrer). The order note and the visit
+  // path both use it, so they can never disagree on a source. `meta` is what a paid Meta click is called: the note passes
+  // 'EARLIER META AD' (its current-ad case is handled before), the path passes 'META AD' and checks the age itself.
+  function nameOf(l, meta) {
+    if (!l) return ''
+    var kind = kindOf(l)
+    if (kind === 'welcome') return 'WELCOME EMAIL'
+    if (kind === 'email') return 'EMAIL'
+    if (kind === 'text') return 'TEXT'
+    var s = lower(l.s), m = lower(l.m)
+    if ((lower(l.c) === 'bio' || lower(l.n) === 'link_in_bio') && /instagram|tiktok/.test(s)) return /tiktok/.test(s) ? 'TIKTOK BIO' : 'INSTAGRAM BIO'
+    if (metaPaid(l)) return meta
+    if (s) return (platform(s) && !/paid|cpc|ppc/.test(m)) ? 'ORGANIC: ' + platform(s) : 'OTHER: ' + clip(l.s, 60)
+    if (l.r) return platform(hostOf(l.r)) ? 'ORGANIC: ' + platform(hostOf(l.r)) : 'OTHER: ' + hostOf(l.r)
+    if (l.f) return 'ORGANIC: Instagram / Facebook'   // fbclid alone: Meta, but not proof of an ad
+    return ''
+  }
+
+  // The visit path: the saved visits (oldest first) named by nameOf, a step only when the name changes. A Meta ad is
+  // "META AD" only while its click is under 7 days old; an unknown or older date is "EARLIER META AD".
+  function pathOf(steps, now) {
+    var names = []
+    steps.forEach(function (x) {
+      var n = nameOf(x, 'META AD')
+      if (n === 'META AD' && !(x.t > 0 && x.t <= now + 3e5 && now - x.t < AD_MS)) n = 'EARLIER META AD'
+      if (n && names[names.length - 1] !== n) names.push(n)
+    })
+    if (!names.length) return 'DIRECT / UNKNOWN'
+    // Under 255 characters: if it is too long, drop steps from the middle (the first and the latest are kept).
+    while (names.join(' > ').length > 255 && names.length > 2) names.splice(1, 1)
+    return clip(names.join(' > '), 255)
+  }
+  // Never throws. Null (no attribute) if the saving script or the path is not there.
+  function pathAttribute(st, now) {
+    try {
+      var A = global.PilrAttr
+      if (!A || typeof A.path !== 'function') return null
+      var steps = A.path()
+      if (!Array.isArray(steps)) return null
+      if (!steps.length && typeof A.seed === 'function') steps = A.seed(st || {}) || []
+      return pathOf(steps, now)
+    } catch (e) { return null }
+  }
+
   // st: { a, l, d } as saved by src/attribution.js. Returns the label and the pieces of it.
   function describe(st, now) {
     st = st || {}
@@ -60,25 +104,15 @@
       out.label = out.order_source + ': ' + (d.n || d.i)
       return out
     }
-    var plain = ''
-    if (kind === 'welcome') plain = 'WELCOME EMAIL'
-    else if (kind === 'email') plain = 'EMAIL'
-    else if (kind === 'text') plain = 'TEXT'
-    else if (l) {
-      var s = lower(l.s), m = lower(l.m)
-      if ((lower(l.c) === 'bio' || lower(l.n) === 'link_in_bio') && /instagram|tiktok/.test(s)) plain = /tiktok/.test(s) ? 'TIKTOK BIO' : 'INSTAGRAM BIO'
-      else if (metaPaid(l)) {
-        // A paid Meta click that is older than 7 days, or whose date is unknown. Anything newer (email, bio, ...) was handled above.
-        var e = st.d || {}
-        out.order_source = 'EARLIER META AD'
-        out.ad_name = e.n || l.n || ''
-        out.ad_set = e.e || l.e || ''
-        out.label = out.order_source + ': ' + (out.ad_name || e.i || l.i || 'unknown')
-        return out
-      }
-      else if (s) plain = (platform(s) && !/paid|cpc|ppc/.test(m)) ? 'ORGANIC: ' + platform(s) : 'OTHER: ' + clip(l.s, 60)
-      else if (l.r) plain = platform(hostOf(l.r)) ? 'ORGANIC: ' + platform(hostOf(l.r)) : 'OTHER: ' + hostOf(l.r)
-      else if (l.f) plain = 'ORGANIC: Instagram / Facebook'   // fbclid alone: Meta, but not proof of an ad
+    var plain = nameOf(l, 'EARLIER META AD')
+    if (plain === 'EARLIER META AD') {
+      // A paid Meta click that is older than 7 days, or whose date is unknown. Anything newer (email, bio, ...) was named above.
+      var e = st.d || {}
+      out.order_source = plain
+      out.ad_name = e.n || l.n || ''
+      out.ad_set = e.e || l.e || ''
+      out.label = plain + ': ' + (out.ad_name || e.i || l.i || 'unknown')
+      return out
     }
     out.order_source = out.label = plain || 'DIRECT / UNKNOWN'
     return out
@@ -175,6 +209,8 @@
     try {
       var info = describe(st, now)
       var attributes = legacyAttributes(st && st.a).concat(newAttributes(info))
+      var path = pathAttribute(st, now)
+      if (path) attributes.push({ key: 'path', value: path })
       attributes.push({ key: 'attr_via', value: via })
       return { attributes: attributes, note: info.label + NOTE_END, label: info.label, via: via }
     } catch (e) {

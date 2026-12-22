@@ -20,12 +20,13 @@ const SMS = `${BASE}/?utm_source=klaviyo&utm_medium=sms&utm_campaign=flash`
 
 // ── a pretend browser: one profile (cookies, localStorage) opened on one page after another ─────────────
 const profile = () => ({ cookies: new Map(), local: new Map(), now: T0 })
-function open(p, { url, referrer = '', cookiesBlocked = false, storageBlocked = false, load = ['inline', 'source'], extra = {} }) {
+function open(p, { url, referrer = '', cookiesBlocked = false, storageBlocked = false, load = ['inline', 'source'], extra = {}, navType = 'navigate' }) {
   const u = new URL(url)
   const nav = { to: null }
   const win = {
     URL, URLSearchParams, AbortController, setTimeout, clearTimeout, console,
     __now: () => p.now,
+    performance: { getEntriesByType: () => [{ type: navType }] },
     location: { href: u.href, protocol: u.protocol, hostname: u.hostname, pathname: u.pathname, search: u.search,
       get _() { return 0 }, },
     ...extra,
@@ -399,6 +400,225 @@ await test('restore parameters are untrusted text: HTML stripped, length limited
   for (const blank of [{ pilr_ad: '', pilr_adset: '', pilr_ad_id: '', pilr_ad_time: time }, { pilr_ad: '   ', pilr_ad_time: time }, { pilr_ad: '<br>', pilr_ad_time: time }]) {
     assert.equal((await journey([restoreUrl(blank)])).res.note, 'WELCOME EMAIL | Pre-order')
   }
+})
+
+// ── 5b. the visit path ────────────────────────────────────────────────────────────
+const pathOf = (res) => find(res, 'path')
+// steps: [{ url, ref, nav, gap }] one page after another in one browser; gap = days since the step before
+async function trip(steps, p = profile()) {
+  let win
+  for (const x of steps) {
+    p.now += (x.gap == null ? 0.01 : x.gap) * DAY
+    win = open(p, { url: x.url, referrer: x.ref || '', navType: x.nav || 'navigate', cookiesBlocked: x.cookiesBlocked, storageBlocked: x.storageBlocked })
+  }
+  return { p, win, res: await checkout(win) }
+}
+const IG = 'https://l.instagram.com/'
+const ORGANIC_IG = `${BASE}/full-stack?fbclid=PAZXorganic`
+const adProps = async () => { const a = profile(); open(a, { url: AD }); a.now += DAY; return open(a, { url: `${BASE}/` }).PilrAttr.klaviyoProps() }
+
+await test('path: organic > ad > welcome email, all in one browser', async () => {
+  const { res } = await trip([{ url: ORGANIC_IG, ref: IG }, { url: AD, ref: IG }, { url: WELCOME }])
+  assert.equal(pathOf(res), 'ORGANIC: Instagram > META AD > WELCOME EMAIL')
+  assert.equal(res.note, 'META AD + WELCOME EMAIL: VID-VSL-PRODUCTDEMO-09 | Pre-order')   // the note is exactly as before
+})
+await test('path: ad > welcome email in a new browser (the email brings the ad back, before the email)', async () => {
+  const props = await adProps()
+  const other = profile(); other.now = T0 + 2 * DAY
+  const { res, win } = await trip([{ url: restoreUrl(props) }], other)
+  assert.equal(pathOf(res), 'META AD > WELCOME EMAIL')
+  assert.equal(win.PilrAttr.path()[0].t, T0, 'the ad step keeps the ORIGINAL click time')
+  // the same email link again in that browser does not add the ad twice
+  const again = await trip([{ url: restoreUrl(props), gap: 0.5 }], other)
+  assert.equal(pathOf(again.res), 'META AD > WELCOME EMAIL')
+  assert.equal(again.win.PilrAttr.path().length, 2, 'two steps, not four')
+})
+await test('path: the browser already has that ad click, so the email link does not add it again', async () => {
+  const props = await adProps()
+  const p = profile()
+  const { res } = await trip([{ url: AD }, { url: restoreUrl(props), gap: 0.2 }], p)
+  assert.equal(pathOf(res), 'META AD > WELCOME EMAIL')
+  assert.equal((await trip([{ url: restoreUrl(props), gap: 0.1 }], p)).win.PilrAttr.path().length, 2)
+  // an ad older than 7 days in an email link is not restored at all
+  const old = profile(); old.now = T0 + 8 * DAY
+  assert.equal(pathOf((await trip([{ url: restoreUrl(props) }], old)).res), 'WELCOME EMAIL')
+})
+await test('path: welcome email > ad', async () => {
+  assert.equal(pathOf((await trip([{ url: WELCOME }, { url: AD, ref: IG }])).res), 'WELCOME EMAIL > META AD')
+})
+await test('path: ad > bio > ad keeps the ad twice because something happened in between', async () => {
+  const { res } = await trip([{ url: AD, ref: IG }, { url: BIO, ref: IG }, { url: AD.replace('VID-VSL-PRODUCTDEMO-09', 'OTHER-AD'), ref: IG }])
+  assert.equal(pathOf(res), 'META AD > INSTAGRAM BIO > META AD')
+})
+await test('path: the same ad clicked twice (and two different ads in a row) show once', async () => {
+  assert.equal(pathOf((await trip([{ url: AD, ref: IG }, { url: AD, ref: IG, gap: 2 }])).res), 'META AD')
+  const two = await trip([{ url: AD, ref: IG }, { url: AD.replace('VID-VSL-PRODUCTDEMO-09', 'AD-2'), ref: IG }, { url: AD.replace('VID-VSL-PRODUCTDEMO-09', 'AD-3'), ref: IG }])
+  assert.equal(pathOf(two.res), 'META AD')
+})
+await test('path: our own pages, refresh and the back button add nothing, even with utm_ values in the URL', async () => {
+  const BIO_PAGE = `${BASE}/shop?utm_source=instagram_pilr&utm_medium=social&utm_campaign=bio&utm_content=link_in_bio`
+  const { res, win } = await trip([
+    { url: AD, ref: IG },                                                                  // the real arrival
+    { url: AD, ref: IG, nav: 'reload' },                                                   // refresh: the referrer is still the original one
+    { url: AD, ref: IG, nav: 'back_forward' },                                             // back button
+    { url: AD.replace('/full-stack', '/shop'), ref: `${BASE}/full-stack` },               // moving to another page of ours, URL still has UTMs
+    { url: AD.replace('/full-stack', '/cart'), ref: `${BASE}/shop` },
+    { url: BIO_PAGE, ref: `${BASE}/shop` },                                                // own referrer, other UTMs: not an arrival either
+    { url: BIO_PAGE, ref: IG, nav: 'reload' },
+    { url: BIO_PAGE, ref: IG, nav: 'back_forward' },
+  ])
+  assert.equal(pathOf(res), 'META AD')
+  assert.equal(win.PilrAttr.path().length, 1)
+})
+await test('path: coming back from checkout is not an arrival', async () => {
+  const { res, win } = await trip([{ url: AD, ref: IG }, { url: `${BASE}/cart?utm_source=klaviyo&utm_medium=email&utm_campaign=welcome_flow`, ref: 'https://checkout.pilrsystems.com/checkouts/cn/x/en-us' }, { url: `${BASE}/cart`, ref: 'https://checkout.pilrsystems.com/' }])
+  assert.equal(pathOf(res), 'META AD')
+  assert.equal(win.PilrAttr.path().length, 1)
+})
+await test('path: direct only is DIRECT / UNKNOWN; direct visits in between are skipped', async () => {
+  assert.equal(pathOf((await trip([{ url: `${BASE}/` }, { url: `${BASE}/cart`, ref: `${BASE}/` }])).res), 'DIRECT / UNKNOWN')
+  assert.equal(pathOf((await trip([{ url: AD, ref: IG }, { url: `${BASE}/`, gap: 1 }, { url: `${BASE}/faq`, gap: 1 }, { url: WELCOME, gap: 1 }])).res), 'META AD > WELCOME EMAIL')
+})
+await test('path: existing visitors with saved data start from the saved ad and last click, in time order', async () => {
+  const plantSrc = (p, src, a) => {
+    p.cookies.set('pilr_src', { value: encodeURIComponent(JSON.stringify(src)), expires: 1e15 })
+    p.cookies.set('pilr_attribution', { value: encodeURIComponent(JSON.stringify(a || { referrer: '', landing_page: BASE + '/' })), expires: 1e15 })
+  }
+  // a recent ad, then a bio click
+  const p = profile(); p.now = T0 + DAY
+  plantSrc(p, { d: { n: 'AD-1', t: T0 }, l: { s: 'instagram_pilr', m: 'social', c: 'bio', n: 'link_in_bio', t: T0 + 3600e3 } })
+  assert.equal(pathOf((await trip([{ url: `${BASE}/cart`, gap: 0.01 }], p)).res), 'META AD > INSTAGRAM BIO')
+  // the ad is older than 7 days: EARLIER META AD, from the saved time
+  const q = profile(); q.now = T0 + 9 * DAY
+  plantSrc(q, { d: { n: 'AD-1', t: T0 }, l: { s: 'klaviyo', m: 'email', c: 'welcome_flow', t: T0 + 3600e3 } })
+  assert.equal(pathOf((await trip([{ url: `${BASE}/cart`, gap: 0.01 }], q)).res), 'EARLIER META AD > WELCOME EMAIL')
+  // the ad visit was also the last click: one step, not two
+  const r = profile(); r.now = T0 + DAY
+  plantSrc(r, { d: { n: 'AD-1', t: T0 }, l: { s: 'facebook', m: 'paid', n: 'AD-1', t: T0 } })
+  assert.equal(pathOf((await trip([{ url: `${BASE}/cart`, gap: 0.01 }], r)).res), 'META AD')
+  // a new arrival after the seed is added after it
+  const t = profile(); t.now = T0 + 9 * DAY
+  plantSrc(t, { d: { n: 'AD-1', t: T0 }, l: { s: 'facebook', m: 'paid', n: 'AD-1', t: T0 } })
+  const withNew = await trip([{ url: WELCOME, gap: 0.01 }], t)
+  assert.equal(pathOf(withNew.res), 'EARLIER META AD > WELCOME EMAIL')
+  assert.equal(withNew.res.note, 'WELCOME EMAIL | Pre-order')                // the note is unchanged
+})
+await test('path: visitors with only the OLD cookie: no time is invented', async () => {
+  const plant = (p, o) => p.cookies.set('pilr_attribution', { value: encodeURIComponent(JSON.stringify(o)), expires: 1e15 })
+  const p = profile(); plant(p, { utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'C', utm_content: 'OLD-AD', referrer: '', landing_page: BASE + '/' })
+  const direct = await trip([{ url: `${BASE}/cart` }], p)
+  assert.equal(pathOf(direct.res), 'EARLIER META AD')
+  assert.equal(direct.res.note, 'EARLIER META AD: OLD-AD | Pre-order')
+  const steps = direct.win.PilrAttr.seed(direct.win.PilrAttr.load())
+  assert.equal(steps.length, 1); assert.equal(steps[0].t, undefined, 'no click time was made up')
+  assert.equal(JSON.stringify(direct.win.PilrAttr.klaviyoProps()), '{}')
+  // a later arrival adds after it, and the old step keeps no time
+  const later = await trip([{ url: WELCOME, gap: 1 }], p)
+  assert.equal(pathOf(later.res), 'EARLIER META AD > WELCOME EMAIL')
+  assert.equal(later.win.PilrAttr.path()[0].t, undefined)
+  // an old Klaviyo-only cookie
+  const k = profile(); plant(k, { utm_source: 'klaviyo', utm_medium: 'email', utm_campaign: 'welcome_flow', referrer: '', landing_page: BASE + '/' })
+  assert.equal(pathOf((await trip([{ url: `${BASE}/cart` }], k)).res), 'WELCOME EMAIL')
+  // an old cookie with no source at all
+  const n = profile(); plant(n, { referrer: '', landing_page: BASE + '/faq' })
+  assert.equal(pathOf((await trip([{ url: `${BASE}/cart` }], n)).res), 'DIRECT / UNKNOWN')
+})
+await test('path: more than 8 steps keeps the first and the latest 7; the attribute stays under 255 characters', async () => {
+  const urls = Array.from({ length: 12 }, (_, i) => ({ url: `${BASE}/?utm_source=partner${i + 1}&utm_medium=link`, gap: 0.5 }))
+  const { res, win } = await trip(urls)
+  const steps = win.PilrAttr.path()
+  assert.equal(steps.length, 8)
+  assert.equal(steps[0].s, 'partner1'); assert.equal(steps[1].s, 'partner6'); assert.equal(steps[7].s, 'partner12')
+  assert.equal(pathOf(res), 'OTHER: partner1 > OTHER: partner6 > OTHER: partner7 > OTHER: partner8 > OTHER: partner9 > OTHER: partner10 > OTHER: partner11 > OTHER: partner12')
+  // long source names: too long to show all, so the middle goes and the first and latest stay
+  const long = Array.from({ length: 9 }, (_, i) => ({ url: `${BASE}/?utm_source=${String.fromCharCode(97 + i).repeat(45)}&utm_medium=link`, gap: 0.5 }))
+  const big = await trip(long)
+  const text = pathOf(big.res)
+  assert.ok(text.length <= 255, 'length ' + text.length)
+  assert.ok(text.startsWith('OTHER: ' + 'a'.repeat(40)) && text.endsWith('i'.repeat(40)), text)
+  assert.ok(big.p.cookies.get('pilr_path').value.length <= 1900)
+  assert.ok(text.split(' > ').length >= 2)
+})
+await test('path: steps older than 30 days fall off', async () => {
+  const { res } = await trip([{ url: `${BASE}/?utm_source=old1&utm_medium=link` }, { url: WELCOME, gap: 31 }])
+  assert.equal(pathOf(res), 'WELCOME EMAIL')
+})
+await test('path: it uses the same names as the note (one set of rules)', async () => {
+  for (const [url, ref] of [[BIO, IG], [WELCOME, ''], [NEWSLETTER, ''], [SMS, ''], [`${BASE}/`, 'https://www.google.com/'], [`${BASE}/?utm_source=partnerx&utm_medium=link`, ''], [ORGANIC_IG, IG], [`${BASE}/?fbclid=zzz`, ''], [BIO.replace('instagram_pilr', 'tiktok_pilr'), '']]) {
+    const { res } = await trip([{ url, ref }])
+    assert.equal(pathOf(res) + ' | Pre-order', res.note, url)
+  }
+  const { res } = await trip([{ url: AD, ref: IG }])
+  assert.equal(pathOf(res), 'META AD')
+  assert.equal(find(res, 'order_source'), 'META AD')
+})
+await test('path: cookies blocked, storage blocked, and broken saved data', async () => {
+  // cookies blocked: localStorage carries it
+  const a = profile()
+  const viaLocal = await trip([{ url: AD, ref: IG, cookiesBlocked: true }, { url: WELCOME, cookiesBlocked: true }], a)
+  assert.equal(pathOf(viaLocal.res), 'META AD > WELCOME EMAIL'); assert.ok(!a.cookies.has('pilr_path'))
+  // everything blocked: this page remembers its own arrival
+  const b = await trip([{ url: AD, ref: IG, cookiesBlocked: true, storageBlocked: true }])
+  assert.equal(pathOf(b.res), 'META AD')
+  // broken saved data: nothing throws and the path starts again
+  const c = profile()
+  c.cookies.set('pilr_path', { value: '%7Bnot-json', expires: 1e15 }); c.local.set('pilr_path', '}{ definitely broken')
+  c.cookies.set('pilr_attribution', { value: '%E0%A4%A', expires: 1e15 }); c.local.set('pilr_attr', 'garbage')
+  const fixed = await trip([{ url: WELCOME }], c)
+  assert.equal(pathOf(fixed.res), 'WELCOME EMAIL')
+  assert.equal(fixed.res.note, 'WELCOME EMAIL | Pre-order')
+  // valid JSON, wrong shapes, hostile text
+  const d = profile()
+  d.cookies.set('pilr_path', { value: encodeURIComponent(JSON.stringify({ s: ['x', 5, null, { s: '<img src=x onerror=1> > fake > step', t: 'now' }, { s: 'x'.repeat(5000), m: ['a'] }], u: 'soon' })), expires: 1e15 })
+  const hostile = await trip([{ url: `${BASE}/cart` }], d)
+  const text = pathOf(hostile.res)
+  assert.ok(text.length <= 255 && !/[<]/.test(text) && text.split(' > ').every((x) => x.length <= 60), text)
+  assert.ok(!text.includes('fake > step'), 'a ">" inside a value cannot fake extra steps: ' + text)
+  // untrusted URL values cannot add steps or HTML either
+  const evil = await trip([{ url: `${BASE}/?utm_source=${encodeURIComponent('a > <b>b</b> > c')}&utm_medium=link` }])
+  assert.ok(!/[<]/.test(pathOf(evil.res)) && pathOf(evil.res).split(' > ').length === 1, pathOf(evil.res))
+})
+await test('path: it is stored apart from the other cookies and cannot break them', async () => {
+  const p = profile()
+  const urls = Array.from({ length: 12 }, (_, i) => ({ url: `${BASE}/?utm_source=${'z'.repeat(40) + i}&utm_medium=link&utm_campaign=${'c'.repeat(150)}`, gap: 0.5 }))
+  await trip(urls, p)
+  for (const name of ['pilr_attribution', 'pilr_src', 'pilr_path']) assert.ok(p.cookies.has(name), name + ' is saved')
+  assert.ok(p.cookies.get('pilr_path').value.length <= 1900, 'path cookie ' + p.cookies.get('pilr_path').value.length)
+  assert.ok(p.local.has('pilr_path') && p.local.has('pilr_attr'))
+  // the path cookie failing to save leaves the others alone
+  const q = profile()
+  const win = open(q, { url: AD, load: [] })
+  const real = Object.getOwnPropertyDescriptor(win.document, 'cookie')
+  Object.defineProperty(win.document, 'cookie', { get: real.get, set(v) { if (String(v).startsWith('pilr_path')) throw new Error('quota'); real.set.call(win.document, v) }, configurable: true })
+  vm.runInContext(INLINE, win); vm.runInContext(SOURCE, win)
+  assert.ok(q.cookies.has('pilr_attribution') && q.cookies.has('pilr_src'))
+  assert.equal((await checkout(win)).note, 'META AD: VID-VSL-PRODUCTDEMO-09 | Pre-order')
+})
+await test('path: if the path code fails, the note and every other attribute are exactly the same, and checkout works', async () => {
+  const { win, res } = await trip([{ url: AD, ref: IG }, { url: WELCOME }])
+  const withPath = await checkout(win)
+  const broken = [['path throws', (w) => { w.PilrAttr.path = () => { throw new Error('boom') } }], ['path is null', (w) => { w.PilrAttr.path = () => null }], ['seed throws', (w) => { w.PilrAttr.path = () => []; w.PilrAttr.seed = () => { throw new Error('boom') } }], ['no PilrAttr.path at all', (w) => { delete w.PilrAttr.path }]]
+  for (const [name, sabotage] of broken) {
+    const w2 = (await trip([{ url: AD, ref: IG }, { url: WELCOME }])).win
+    sabotage(w2)
+    const r = await checkout(w2)
+    assert.equal(r.note, withPath.note, name)
+    assert.equal(find(r, 'path'), undefined, name + ': the path is left out')
+    assert.equal(JSON.stringify(r.attributes.filter((a) => a.key !== 'path')), JSON.stringify(withPath.attributes.filter((a) => a.key !== 'path')), name)
+  }
+  // the real checkout, with a path that throws
+  const real = await realCheckout((w) => { w.PilrAttr.path = () => { throw new Error('boom') } })
+  assert.equal(real.win.nav.to, 'https://checkout.pilrsystems.com/c/test', JSON.stringify(real.alerts))
+  assert.equal(real.seen.input.note, 'META AD: VID-VSL-PRODUCTDEMO-09 | Pre-order')
+  const keys = real.seen.input.attributes.map((a) => a.key)
+  assert.ok(keys.includes('order_source') && keys.includes('utm_source') && !keys.includes('path'), keys.join())
+})
+await test('path: the real checkout sends it as an order attribute, and the note is unchanged', async () => {
+  const real = await realCheckout()
+  const attrs = Object.fromEntries(real.seen.input.attributes.map((a) => [a.key, a.value]))
+  assert.equal(attrs.path, 'META AD')
+  assert.equal(real.seen.input.note, 'META AD: VID-VSL-PRODUCTDEMO-09 | Pre-order')
+  for (const k of ['preorder', 'pilr_gifts', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'landing_page', 'order_source', 'ad_name', 'ad_set', 'last_click', 'attr_via']) assert.ok(attrs[k], k)
 })
 
 // ── 6. Klaviyo: the signup never depends on the ad ────────────────────────────────
