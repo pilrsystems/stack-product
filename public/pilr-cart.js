@@ -177,14 +177,21 @@
     try { if (typeof global.clarity === 'function') global.clarity('event', 'begin_checkout') } catch (_) {}
   }
 
-  // Cart attributes saying where the buyer came from. Checkout works without them.
-  async function getAttributes() {
-    try {
+  // Where the buyer came from, for the cart attributes and the order note. Checkout works without it, so this never
+  // throws and never takes longer than about 1.5 seconds. The browser's own saved copy comes first (public/pilr-source.js);
+  // the old endpoint is only a fallback, with a short timeout.
+  async function getSource() {
+    const none = { attributes: [], note: undefined }
+    const work = (async () => {
+      if (global.PilrSource) return await global.PilrSource.collect()
       const res = await fetch('/api/checkout-config', { cache: 'no-store' })
       const data = res.ok ? await res.json() : null
-      return (data && data.attributes) || []
+      return { attributes: (data && data.attributes) || [], note: undefined }
+    })()
+    try {
+      return await Promise.race([work.catch(() => none), new Promise((resolve) => setTimeout(() => resolve(none), 1500))])
     } catch (_) {
-      return []
+      return none
     }
   }
 
@@ -198,7 +205,8 @@
     try {
       const S = global.PilrStorefront
       const variants = S.variantsFor(global.location.hostname)
-      const made = await S.createCart({ items: getCart().items, variants, attributes: await getAttributes(), country: countryCode() })
+      const source = await getSource()
+      const made = await S.createCart({ items: getCart().items, variants, attributes: source.attributes, note: source.note, country: countryCode() })
       const check = S.compare(made.cart, made.input, variants, P_.SITE_PERCENT)
       if (!check.complete || !check.giftsFree || check.shopify > check.expected + 0.001) throw new Error('cart does not match: ' + JSON.stringify(check))
       trackClarityCheckout()

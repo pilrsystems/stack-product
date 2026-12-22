@@ -311,15 +311,20 @@ async function klaviyoPost(body) {
   if (!res.ok && res.status !== 202) throw new Error(`Klaviyo API ${res.status}`);
 }
 
+// The Meta ad the visitor last clicked (name, ad set, id, click time), if it was in the last 7 days. Never throws.
+export function adProperties() {
+  try { return (window.PilrAttr && window.PilrAttr.klaviyoProps()) || {} } catch (_) { return {} }
+}
+
 export async function subscribeEmailToKlaviyo(email) {
-  await klaviyoPost({
+  const body = (properties) => ({
     data: {
       type: 'subscription',
       attributes: {
         profile: {
           data: {
             type: 'profile',
-            attributes: { email },
+            attributes: Object.keys(properties).length ? { email, properties } : { email },
           },
         },
       },
@@ -328,6 +333,12 @@ export async function subscribeEmailToKlaviyo(email) {
       },
     },
   });
+  // The ad goes on the profile as custom properties. If Klaviyo refuses them, sign up without: the signup comes first.
+  const properties = adProperties();
+  if (Object.keys(properties).length) {
+    try { await klaviyoPost(body(properties)); return; } catch (err) { console.warn('[Klaviyo] ad properties not saved:', err); }
+  }
+  await klaviyoPost(body({}));
 }
 
 export async function subscribePhoneToKlaviyo(rawPhone, email, listId = KLAVIYO_SMS_LIST, customSource = 'SMS Popup') {

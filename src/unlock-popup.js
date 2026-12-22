@@ -7,7 +7,7 @@
 // 'pilr-popup-shown'. After an email, 'pilr-popup' = { done } stops it for good.
 // Not shown while a code is already on the cart or while the unlock lasts.
 import './unlock-popup.css'
-import { subscribeEmail, subscribeEmailToKlaviyo, subscribePhoneToKlaviyo } from './shopify.js'
+import { subscribeEmail, subscribeEmailToKlaviyo, subscribePhoneToKlaviyo, adProperties } from './shopify.js'
 import logoUrl from '../images/logov3-cropped.png'
 import podsUrl from '../images/lifestyle_section/popup-pods.webp'
 import groupUrl from '../images/lifestyle_section/popup-group.webp'
@@ -23,7 +23,7 @@ const SCROLL_AFTER_MS = 5000           // scrolling cannot open it sooner than t
 const SCROLL_DEPTH = 0.5
 const RETRY_MS = 3000                  // something else is open: look again
 const SAVE_WAIT_MS = 5000              // longest wait for a sign-up before moving on
-const SCRIPTS = ['/pilr-pricing.js?v=20261210e', '/pilr-storefront.js?v=20261206a']   // for pages without a cart (guides)
+const SCRIPTS = ['/pilr-pricing.js?v=20261210e', '/pilr-storefront.js?v=20261222a']   // for pages without a cart (guides)
 
 function read(store, key) {
   try { return JSON.parse(window[store].getItem(key)) } catch (_) { return null }
@@ -243,7 +243,7 @@ function open(where) {
     email = value
     logConsent(email, 'unlock_popup_email')
     window._learnq = window._learnq || []
-    window._learnq.push(['identify', { $email: email }])
+    window._learnq.push(['identify', { $email: email, ...adProperties() }])   // the ad too, so the welcome email can bring it back
     unlock()
     show('sms', smsScreen(where))
   }
