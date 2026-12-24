@@ -36,7 +36,7 @@
       lines: lines,
       discountCodes: opts.code ? [opts.code] : [],
       attributes: own.concat(opts.attributes || []),
-      note: 'Pre-order placed on the pilr site',
+      note: opts.note || 'Pre-order placed on the pilr site',   // the order source label when the site gives one (public/pilr-source.js)
       buyerIdentity: opts.country ? { countryCode: opts.country } : undefined,
     }
   }

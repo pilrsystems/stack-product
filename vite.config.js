@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { resolve, relative } from 'path'
 import { readFileSync, readdirSync, existsSync, mkdirSync, copyFileSync } from 'fs'
 import { dirname } from 'path'
+import { transformSync } from 'esbuild'
 import { productSchema } from './site-build/product-schema.js'
 import { sizeGuide } from './site-build/size-guide.js'
 import { guides, guideInputs, guidesIncluded, listGuides } from './site-build/guides.js'
@@ -108,13 +109,21 @@ function htmlPartials(includeGuides) {
 }
 
 
-// Adds src/attribution.js (saves where the visitor came from) to every page, so a new page cannot miss it.
+// Puts src/attribution.js (saves where the visitor came from) INLINE at the very top of the <head> of every page, so it
+// runs before anything else can fail or be slow, and a new page cannot miss it. Also adds public/pilr-source.js, which
+// turns it into the order label at checkout. Read on every page build so editing the file needs no restart.
 function attributionScript() {
   return {
     name: 'attribution-script',
     transformIndexHtml: {
       order: 'pre',
-      handler: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/attribution.js' }, injectTo: 'head' }],
+      handler: () => {
+        const code = transformSync(readFileSync(resolve(__dirname, 'src/attribution.js'), 'utf8'), { minify: true, target: 'es2018' }).code.trim()
+        return [
+          { tag: 'script', children: code, injectTo: 'head-prepend' },
+          { tag: 'script', attrs: { src: '/pilr-source.js?v=20261222b', defer: true }, injectTo: 'head' },
+        ]
+      },
     },
   }
 }
