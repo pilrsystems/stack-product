@@ -137,9 +137,9 @@
     // Viewed only: the cart and checkout hold the Full Stack as its three pods.
     'classic-stack':  ['10455100621025', '51750876315873', 'Full Stack'],
   }
+  // Add-to-cart tracking (Meta, GA4, Triple Whale, Shopify, Clarity) is sent for an "Add to cart" or "+ Add" click only:
+  // never for the cart's "+" / "-", and not for a "+ Add" pod that is already in the cart ({ skipTracking: true }).
   // Meta pixel AddToCart (pilr-meta.js). Never lets the pixel break the cart.
-  // Sent once per "Add to cart" or "+ Add" click only: never for the cart's "+" / "-", and not for a "+ Add" pod
-  // that is already in the cart ({ skipMeta: true }).
   function metaAdded(list) {
     try { if (global.pilrMeta) global.pilrMeta.cartAdded(list) } catch (_) {}
   }
@@ -233,7 +233,7 @@
   // Add or increment a product. `product` shape:
   //   { id, title, price, image, variantId? }
   // variantId is unused locally but will be needed for Shopify.
-  // opts.skipMeta: this add is not a Meta AddToCart (see metaAdded). Every other tracker still counts it.
+  // opts.skipTracking: change the cart and send no add-to-cart event to any tool.
   function addToCart(product, quantity, opts) {
     return addMany([{ product, quantity }], opts)
   }
@@ -251,30 +251,28 @@
     })
     repriceStackingPods(cart)
     saveCart(cart)
-    trackAdded(cart, added)
-    if (!(opts && opts.skipMeta)) metaAdded(expandList(wanted))
-    tripleWhaleAdded(expandList(wanted))
-    shopifyAdded(cart, expandList(wanted))
-    wanted.forEach(() => {
-      try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
-    })
+    if (!(opts && opts.skipTracking)) {
+      trackAdded(cart, added)
+      metaAdded(expandList(wanted))
+      tripleWhaleAdded(expandList(wanted))
+      shopifyAdded(cart, expandList(wanted))
+      wanted.forEach(() => {
+        try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
+      })
+    }
     return cart
   }
 
   function updateQuantity(id, quantity) {
     const cart = getCart()
-    let more = 0   // units added with the cart's "+" button
     if (quantity <= 0) {
       cart.items = cart.items.filter(i => i.id !== id)
     } else {
       const item = cart.items.find(i => i.id === id)
-      if (item) { more = quantity - item.quantity; item.quantity = quantity }
+      if (item) item.quantity = quantity
     }
     repriceStackingPods(cart)
     saveCart(cart)
-    if (more > 0) trackAdded(cart, { [id]: more })
-    if (more > 0) tripleWhaleAdded([{ product: { id }, quantity: more }])
-    if (more > 0) shopifyAdded(cart, [{ product: { id }, quantity: more }])
     return cart
   }
 
@@ -453,7 +451,7 @@
         if (offer) {
           // List price only — addToCart reprices it against the cart's new combined pod count.
           const inCart = getCart().items.some(i => i.id === id)   // looked up before the add
-          addToCart({ id: offer.id, title: offer.title, price: priceOf(id), image: offer.image }, 1, { skipMeta: inCart })
+          addToCart({ id: offer.id, title: offer.title, price: priceOf(id), image: offer.image }, 1, { skipTracking: inCart })
           renderDrawer()
         }
       } else if (offerArrow) {
@@ -680,7 +678,7 @@
     if (!kind) return
     const line = getCart().items.find(i => i.id === id)
     if (line) updateQuantity(id, Math.max(0, line.quantity + step))
-    else if (step > 0) addToCart({ ...EXTRA_PRODUCT[kind], price: priceOf(kind) }, 1, { skipMeta: true })   // a cart "+"
+    else if (step > 0) addToCart({ ...EXTRA_PRODUCT[kind], price: priceOf(kind) }, 1, { skipTracking: true })   // a cart "+"
   }
   // The same price line as a pod: what it costs, with the full price struck through when part of it is free.
   // gap: what the page's own pod rows put between the two prices (nothing in the drawer, a space on the cart page).
