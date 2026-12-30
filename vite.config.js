@@ -128,6 +128,21 @@ function attributionScript() {
   }
 }
 
+// Triple Whale pixel: partials/triple-whale.html goes into the <head> of every page exactly as Triple Whale gave it
+// (no include placeholders, no minifying, so do not reformat that file). 'post' so Vite never rewrites it.
+function tripleWhale() {
+  return {
+    name: 'triple-whale',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) => {
+        const snippet = readFileSync(resolve(__dirname, 'partials/triple-whale.html'), 'utf8')
+        return html.replace('</head>', () => snippet + '</head>')   // a function, so "$" in the snippet stays as it is
+      },
+    },
+  }
+}
+
 // Images that are only named inside JavaScript (the home page hero slides, videos, posters) are
 // not seen by Vite's build, so they were missing from the live site. After the build, this copies
 // every images/... file that a page or script mentions into dist at the same path (also the 2nd, 3rd... file of a srcset list).
@@ -215,7 +230,7 @@ export default defineConfig(({ command }) => {
 const includeGuides = guidesIncluded(__dirname, command)
 return {
   base: '/',
-  plugins: [htmlPartials(includeGuides), attributionScript(), unlockPopup(), copyReferencedImages(), guidePages(includeGuides), devGeo()],
+  plugins: [htmlPartials(includeGuides), attributionScript(), tripleWhale(), unlockPopup(), copyReferencedImages(), guidePages(includeGuides), devGeo()],
   server: {
     allowedHosts: true,
   },

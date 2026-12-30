@@ -141,6 +141,16 @@
   function metaAdded(list) {
     try { if (global.pilrMeta) global.pilrMeta.cartAdded(list) } catch (_) {}
   }
+  // Triple Whale AddToCart: one event per product variant added, with Shopify's numeric ids (the live ones, as GA4).
+  // The free lid and scooper are never cart items, so they are never sent. Never lets the pixel break the cart.
+  function tripleWhaleAdded(list) {
+    list.forEach(function (w) {
+      try {
+        const ids = GA_PRODUCT[w.product.id]
+        if (ids && global.TriplePixel) global.TriplePixel('AddToCart', { item: ids[0], q: w.quantity, v: ids[1] })
+      } catch (_) {}
+    })
+  }
   // Shopify analytics (src/shopify-analytics.js reads this queue; it may load after this script).
   function shopifyEvent(type, lines) {
     try { (global.pilrShopifyQueue = global.pilrShopifyQueue || []).push([type, lines, currencyCode()]) } catch (_) {}
@@ -240,6 +250,7 @@
     saveCart(cart)
     trackAdded(cart, added)
     metaAdded(expandList(wanted))
+    tripleWhaleAdded(expandList(wanted))
     shopifyAdded(cart, expandList(wanted))
     wanted.forEach(() => {
       try { global.clarity && global.clarity('event', 'add_to_cart') } catch (_) {}
@@ -260,6 +271,7 @@
     saveCart(cart)
     if (more > 0) trackAdded(cart, { [id]: more })
     if (more > 0) metaAdded([{ product: { id }, quantity: more }])
+    if (more > 0) tripleWhaleAdded([{ product: { id }, quantity: more }])
     if (more > 0) shopifyAdded(cart, [{ product: { id }, quantity: more }])
     return cart
   }

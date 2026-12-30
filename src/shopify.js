@@ -316,6 +316,11 @@ export function adProperties() {
   try { return (window.PilrAttr && window.PilrAttr.klaviyoProps()) || {} } catch (_) { return {} }
 }
 
+// Triple Whale 'Contact', only after Klaviyo has accepted a signup. Never lets the pixel break the signup.
+function tripleWhaleContact(contact) {
+  try { window.TriplePixel?.('Contact', contact) } catch (_) {}
+}
+
 export async function subscribeEmailToKlaviyo(email) {
   const body = (properties) => ({
     data: {
@@ -336,9 +341,10 @@ export async function subscribeEmailToKlaviyo(email) {
   // The ad goes on the profile as custom properties. If Klaviyo refuses them, sign up without: the signup comes first.
   const properties = adProperties();
   if (Object.keys(properties).length) {
-    try { await klaviyoPost(body(properties)); return; } catch (err) { console.warn('[Klaviyo] ad properties not saved:', err); }
+    try { await klaviyoPost(body(properties)); tripleWhaleContact({ email }); return; } catch (err) { console.warn('[Klaviyo] ad properties not saved:', err); }
   }
   await klaviyoPost(body({}));
+  tripleWhaleContact({ email });
 }
 
 export async function subscribePhoneToKlaviyo(rawPhone, email, listId = KLAVIYO_SMS_LIST, customSource = 'SMS Popup') {
@@ -373,6 +379,7 @@ export async function subscribePhoneToKlaviyo(rawPhone, email, listId = KLAVIYO_
       },
     },
   });
+  tripleWhaleContact(email ? { email, phone } : { phone });
 }
 
 // Expose for non-module scripts

@@ -433,6 +433,7 @@
           return
         }
 
+        try { if (window.TriplePixel) window.TriplePixel('Contact', { email: payload.email }) } catch (_) {}
         claimForm.style.display = 'none'
         claimSuccessEl.style.display = 'block'
         window.location.href = `https://pilrsystems.com/discount/${encodeURIComponent(data.code)}?redirect=/collections/all`
