@@ -138,6 +138,8 @@
     'classic-stack':  ['10455100621025', '51750876315873', 'Full Stack'],
   }
   // Meta pixel AddToCart (pilr-meta.js). Never lets the pixel break the cart.
+  // Sent once per "Add to cart" or "+ Add" click only: never for the cart's "+" / "-", and not for a "+ Add" pod
+  // that is already in the cart ({ skipMeta: true }).
   function metaAdded(list) {
     try { if (global.pilrMeta) global.pilrMeta.cartAdded(list) } catch (_) {}
   }
@@ -231,11 +233,12 @@
   // Add or increment a product. `product` shape:
   //   { id, title, price, image, variantId? }
   // variantId is unused locally but will be needed for Shopify.
-  function addToCart(product, quantity) {
-    return addMany([{ product, quantity }])
+  // opts.skipMeta: this add is not a Meta AddToCart (see metaAdded). Every other tracker still counts it.
+  function addToCart(product, quantity, opts) {
+    return addMany([{ product, quantity }], opts)
   }
   // Several products from one click ([{ product, quantity }]): one GA4 add_to_cart for all of them.
-  function addMany(list) {
+  function addMany(list, opts) {
     const wanted = list.map(w => ({ product: w.product, quantity: w.quantity || 1 }))
     const cart = getCart()
     const added = {}
@@ -249,7 +252,7 @@
     repriceStackingPods(cart)
     saveCart(cart)
     trackAdded(cart, added)
-    metaAdded(expandList(wanted))
+    if (!(opts && opts.skipMeta)) metaAdded(expandList(wanted))
     tripleWhaleAdded(expandList(wanted))
     shopifyAdded(cart, expandList(wanted))
     wanted.forEach(() => {
@@ -270,7 +273,6 @@
     repriceStackingPods(cart)
     saveCart(cart)
     if (more > 0) trackAdded(cart, { [id]: more })
-    if (more > 0) metaAdded([{ product: { id }, quantity: more }])
     if (more > 0) tripleWhaleAdded([{ product: { id }, quantity: more }])
     if (more > 0) shopifyAdded(cart, [{ product: { id }, quantity: more }])
     return cart
@@ -450,7 +452,8 @@
         const offer = OFFER_PRODUCTS.find(p => p.id === id)
         if (offer) {
           // List price only — addToCart reprices it against the cart's new combined pod count.
-          addToCart({ id: offer.id, title: offer.title, price: priceOf(id), image: offer.image }, 1)
+          const inCart = getCart().items.some(i => i.id === id)   // looked up before the add
+          addToCart({ id: offer.id, title: offer.title, price: priceOf(id), image: offer.image }, 1, { skipMeta: inCart })
           renderDrawer()
         }
       } else if (offerArrow) {
@@ -677,7 +680,7 @@
     if (!kind) return
     const line = getCart().items.find(i => i.id === id)
     if (line) updateQuantity(id, Math.max(0, line.quantity + step))
-    else if (step > 0) addToCart({ ...EXTRA_PRODUCT[kind], price: priceOf(kind) }, 1)
+    else if (step > 0) addToCart({ ...EXTRA_PRODUCT[kind], price: priceOf(kind) }, 1, { skipMeta: true })   // a cart "+"
   }
   // The same price line as a pod: what it costs, with the full price struck through when part of it is free.
   // gap: what the page's own pod rows put between the two prices (nothing in the drawer, a space on the cart page).
