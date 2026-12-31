@@ -150,8 +150,15 @@
     /* Title + price on one row, price pushed to the far right - same
        pattern as the individual pod pages (pill/hybrid/powder-pod.html). */
     #product-info-inner .product-title-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
+    /* "Almost gone" tag at the right of the title. */
+    #product-info-inner .tag-almost-gone {
+      display: inline-block; flex-shrink: 0; white-space: nowrap; margin-left: auto;
+      font: 700 9.5px/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+      color: #9a5148; background: #F7ECEA; border: 1px solid #EFD5D1; border-radius: 2px; padding: 4px 8px;
+    }
+    @media (min-width: 768px) { #product-info-inner .tag-almost-gone { font-size: 10.5px; padding: 5px 9px; } }
 
     /* Same tightened spacing the pod pages use for the checkmark list
        (default shared gap is a touch looser). */
@@ -478,6 +485,7 @@
             <img vite-ignore width="1200" height="1200" loading="lazy" decoding="async" class="pg-main-img" src="images/lifestyle_section/Full Stack Gallery 4.webp" srcset="images/lifestyle_section/Full%20Stack%20Gallery%204-640.webp 640w, images/lifestyle_section/Full%20Stack%20Gallery%204.webp 1200w" sizes="(max-width: 600px) 100vw, min(706px, 50vw)" alt="The pilr Full Stack: 3 modular pods, 5.3 inches tall, 2.5 inches in diameter" />
             <img vite-ignore width="957" height="957" loading="lazy" decoding="async" class="pg-main-img" src="images/lifestyle_section/Full Stack Gallery 5b.webp" srcset="images/lifestyle_section/Full%20Stack%20Gallery%205b-640.webp 640w, images/lifestyle_section/Full%20Stack%20Gallery%205b.webp 957w" sizes="(max-width: 600px) 100vw, min(706px, 50vw)" alt="Hand holding a open pilr powder pod with a scoop: modular, TSA-compliant, BPA-free" />
             <video width="720" height="720" class="pg-main-img" src="images/lifestyle_section/Full Stack Video.mp4" data-poster="images/lifestyle_section/Full Stack Video Poster.webp" preload="none" muted loop playsinline aria-label="Hand pressing down on a stacked pilr system against a white backdrop"></video>
+            <a class="pg-video-cta" ontouchstart="" href="/build-your-system" aria-label="Build Your Stack For What You Take">Build Your Stack For What You Take</a>
           </div>
           <button type="button" class="pg-arrow pg-arrow--next" id="pg-next" aria-label="Next photo">&rsaquo;</button>
         </div>
@@ -488,6 +496,7 @@
       <div class="product-title-row">
         <h1 class="product-page-title">Full Stack</h1>
         <span class="product-title-price">$68 <span class="bc-price-strike">$84</span></span>
+        <span class="tag-almost-gone">Almost gone</span>
       </div>
 
       <div class="product-reviews-bar">

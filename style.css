@@ -8314,3 +8314,41 @@ html body.has-buybox:is(.page-travel-scooper, .page-single-lid) #product-info-in
 @media (min-width: 901px) {
   body .pg-gallery .pg-main { max-width: min(740px, max(440px, calc(100svh - 170px))); }
 }
+
+/* Button laid over the gallery video (Full Stack page). On a wide screen it shows only while the video is the photo on
+   screen; on a phone src/gallery-swipe.js copies it into the video's slide. */
+body .pg-video-cta {
+  position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1;
+  display: none; box-sizing: border-box; padding: 14px 22px; white-space: nowrap;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 500; line-height: 1.25; letter-spacing: .01em;
+  color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,.35); text-decoration: none; cursor: pointer;
+  background-color: rgba(31,42,49,.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.9); border-radius: 3px;
+  transition: transform .24s cubic-bezier(.2,.7,.2,1), background-color .24s cubic-bezier(.2,.7,.2,1), color .24s cubic-bezier(.2,.7,.2,1),
+    border-color .24s cubic-bezier(.2,.7,.2,1), box-shadow .24s cubic-bezier(.2,.7,.2,1);
+}
+body .pg-main-img.is-active + .pg-video-cta, body .pg-swipe-slide .pg-video-cta { display: block; }
+body .pg-swipe-slide:has(.pg-video-cta) { overflow: hidden; }
+@media (hover: hover) {
+  body .pg-video-cta:hover {
+    transform: translateX(-50%) scale(1.07); background-color: #ffffff; color: #1f2a31; border-color: #ffffff;
+    text-shadow: none; box-shadow: 0 10px 24px rgba(31,42,49,.28);
+  }
+}
+body .pg-video-cta:active { transform: translateX(-50%) scale(1.03); }
+/* phones have no hover: a finger on the button gives the same look. The change is quick so a short tap still shows it. */
+@media (hover: none) {
+  body .pg-video-cta { -webkit-tap-highlight-color: transparent; }
+  body .pg-video-cta:active {
+    transform: translateX(-50%) scale(1.07); background-color: #ffffff; color: #1f2a31; border-color: #ffffff;
+    text-shadow: none; box-shadow: 0 10px 24px rgba(31,42,49,.28); transition-duration: .08s;
+  }
+}
+body .pg-video-cta:focus-visible { outline: 2px solid #ffffff; outline-offset: 0; box-shadow: 0 0 0 6px rgba(31,42,49,.6); }
+@media (max-width: 600px) {
+  body .pg-video-cta { font-size: 12px; padding: 9px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .pg-video-cta { transition: none; }
+  body .pg-video-cta:hover, body .pg-video-cta:active { transform: translateX(-50%); transition: none; }
+}

@@ -27,6 +27,9 @@ function slideFor(i, stacked) {
     v.src = src.getAttribute('src') || ''
     if (src.getAttribute('poster') || src.dataset.poster) v.dataset.poster = src.getAttribute('poster') || src.dataset.poster   // set when the slide is next to the one on screen (see below)
     slide.appendChild(v)
+    // the button laid over the video (the link right after it on the page) goes along with it
+    const cta = src.nextElementSibling
+    if (cta && cta.classList.contains('pg-video-cta')) slide.appendChild(cta.cloneNode(true))
   } else if (src && src.tagName === 'IMG') {
     const img = document.createElement('img')
     // same smaller/larger candidates as the page's own photo, so a phone downloads the small one
